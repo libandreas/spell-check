@@ -6,6 +6,7 @@ common/backup.mjs
 **/test-files/**
 **/tools/**
 **/build-*.js
+!common/build-publish-vscode.js
 **/*.zip
 **/*.vsix
 **/.gradle/**

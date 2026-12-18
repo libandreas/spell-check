@@ -1,6 +1,7 @@
 # Only package Chrome extension resources.
 **
 !manifest.json
+!common/build-publish-chrome.js
 !favicon-chrome-7.png
 !LICENSE
 !_locales/en/messages.json
