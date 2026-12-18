@@ -9,6 +9,7 @@
 	<link rel="stylesheet" href="../common/errors-handler.css">
 	<script defer src="tab-7.js"></script>
 	<script defer src="../common/storage-adapter.js"></script>
+	<script defer src="../common/speech-synthesis.js"></script>
 	<script defer src="../common/errors-handler.js"></script>
 	<script defer src="popup-7.js"></script>
 	<script defer src="../common/message-manager-trial.js"></script>
@@ -47,6 +48,14 @@
 						</select>
 						<p class="language-help"><small><em>Used for OCR, translation and reading translated text aloud.</em></small></p>
 						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> Hide the selection toolbar</label>
+					</div>
+				</div>
+				<div class="settings-section" role="radiogroup" aria-labelledby="speech-synthesis-heading">
+					<h4 id="speech-synthesis-heading">Speech synthesis</h4>
+					<p>Choose which engine reads text aloud.</p>
+					<div class="radio-group">
+						<label><input type="radio" name="speech-synthesis" value="browser" checked disabled> Speech Synthesis</label>
+						<label><input type="radio" name="speech-synthesis" value="lpc" disabled> LPC</label>
 					</div>
 				</div>
 				<div class="settings-section not-in-vscode">

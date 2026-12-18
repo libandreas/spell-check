@@ -68,6 +68,7 @@ if (typeof document === 'undefined') {
 	document.title = chrome.i18n.getMessage('extensionName');
 	document.addEventListener('DOMContentLoaded', async () => {
 		initializeDefaultLanguageSetting();
+		void initializeSpeechSynthesisSetting();
 		const hideToolbar = document.getElementById('disable-selection-floating-toolbar');
 		const toolbarKey = '.skia/selection-floating-toolbar-disabled.txt';
 		getStorageData(toolbarKey).then(value => {

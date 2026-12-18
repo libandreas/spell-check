@@ -20,6 +20,7 @@ function serializeMsgManagerTextRecord(record) {
  * 
  * FLOW:
  * - .skia/ TXT and CRED: active settings bridge, otherwise Chrome sync or browser storage
+ * - Completed Hugging Face and Cloudflare OAuth sessions: Chrome sync in the extension
  * - Other .skia/ data: browser storage, even with an open project
  * - .prompts/ data: browser storage shared by the sidebar and tab scripts
  * - .tmp/ attachments and other paths: project filesystem when available, otherwise browser storage
@@ -29,7 +30,7 @@ function serializeMsgManagerTextRecord(record) {
 let chromeStorageAvailable = false;
 let chromeStorageSyncAvailable = false;
 let localStorageAvailable = false;
-let storageInitialized = false;
+let storageInitPromise;
 
 
 function getStorageRoute(key) {
@@ -47,9 +48,13 @@ function getApplicationStorageSetting(key) {
 	return 'skia.' + normalizedKey.slice(6);
 }
 
+const syncedOAuthKeys = ['huggingface-oauth', '.skia/cloudflare-oauth.json'];
+
 function getChromeStorageAreaName(key) {
+	if (syncedOAuthKeys.includes(key)) return 'sync';
 	const setting = getApplicationStorageSetting(key);
-	return setting && setting !== 'skia.ui-zoom.txt' ? 'sync' : 'local';
+	if (setting === 'skia.ui-zoom.txt' || setting === 'skia.speech-synthesis.txt') return 'local';
+	return setting ? 'sync' : 'local';
 }
 
 const pendingStorageSettings = new Map();
@@ -261,9 +266,28 @@ function isExtensionContextValid() {
 /**
  * Initialize and detect all available storage mechanisms
  */
-async function initStorage() {
+function initStorage() {
+	if (!storageInitPromise) {
+		const started = performance.now();
+		storageInitPromise = initializeStorage().catch(error => {
+			storageInitPromise = undefined;
+			console.error(`[Startup] storage failed after ${(performance.now() - started).toFixed(1)}ms: ${error.message}`);
+			throw error;
+		});
+	}
+	return storageInitPromise;
+}
+
+async function initializeStorage() {
+	const started = performance.now();
+	let previous = started;
+	const mark = stage => {
+		const now = performance.now();
+		console.log(`[Startup] storage ${stage} stepMs=${(now - previous).toFixed(1)} totalMs=${(now - started).toFixed(1)} timeMs=${now.toFixed(1)}`);
+		previous = now;
+	};
 	await globalThis.applicationSettingsReady;
-	if (storageInitialized) return;
+	mark('settings ready');
 
 	// 1. Check Chrome Storage (priority for extension environment)
 	if (isChromeExtension()) {
@@ -271,9 +295,27 @@ async function initStorage() {
 		chromeStorageAvailable = true;
 		chromeStorageSyncAvailable = !!(chrome.storage && chrome.storage.sync);
 		await navigator.locks.request('ceres-settings-sync-migration', async () => {
+			mark('settings lock acquired');
 			const migrationKey = 'ceres-settings-sync-migrated';
-			if ((await chrome.storage.local.get(migrationKey))[migrationKey]) return;
-			const keys = (await chrome.storage.local.getKeys()).filter(key => getChromeStorageAreaName(key) === 'sync');
+			const speechKey = '.skia/speech-synthesis.txt';
+			const speechMigrated = 'speech-synthesis-local-migrated';
+			const local = await chrome.storage.local.get([migrationKey, speechMigrated, speechKey]);
+			if (!local[speechMigrated]) {
+				try {
+					const synced = await chrome.storage.sync.get(speechKey);
+					if (Object.hasOwn(synced, speechKey)) {
+						if (!Object.hasOwn(local, speechKey)) {
+							await chrome.storage.local.set({ [speechKey]: synced[speechKey] });
+						}
+						await chrome.storage.sync.remove(speechKey);
+					}
+					await chrome.storage.local.set({ [speechMigrated]: true });
+				} catch (error) {
+					console.error(`[Speech] Local migration failed: ${error.message}`);
+				}
+			}
+			if (local[migrationKey]) return;
+			const keys = (await chrome.storage.local.getKeys()).filter(key => !syncedOAuthKeys.includes(key) && getChromeStorageAreaName(key) === 'sync');
 			if (keys.length) {
 				const localSettings = await chrome.storage.local.get(keys);
 				const syncedSettings = await chrome.storage.sync.get(keys);
@@ -286,13 +328,29 @@ async function initStorage() {
 			}
 			await chrome.storage.local.set({ [migrationKey]: true });
 		});
+		mark('settings migration complete');
+		await navigator.locks.request('oauth-session-sync-migration', async () => {
+			mark('OAuth lock acquired');
+			const local = await chrome.storage.local.get(syncedOAuthKeys);
+			for (const key of Object.keys(local)) {
+				try {
+					const synced = await chrome.storage.sync.get(key);
+					if (!Object.hasOwn(synced, key)) {
+						await chrome.storage.sync.set({ [key]: local[key] });
+					}
+					await chrome.storage.local.remove(key);
+				} catch (error) {
+					console.error(`[OAuth] Sync migration failed for ${key}: ${error.message}`);
+				}
+			}
+		});
+		mark('OAuth migration complete');
 	}
 
 	// 2. Check localStorage (for non-extension environment)
 	localStorageAvailable = canUseLocalStorage();
 
-	// 3. Removed IndexedDB Support
-	storageInitialized = true;
+	mark('ready');
 }
 
 /**

@@ -13,7 +13,7 @@ const MSG_MANAGER_REVIEW_PROMPT_FOURTH_THRESHOLD = 30;
 
 const ODYSSEY_LISTEN_LINK_CLASS = 'odyssey-listen-link';
 
-let readActionInFlight = false;
+let translatedReading = null;
 
 const ODYSSEY_TRANSLATED_LISTEN_LINK_CLASS = 'odyssey-translated-listen-link';
 
@@ -155,17 +155,19 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 	if (requestId) console.log(`[Spell Check] request=${requestId} | action started | captured=${capturedSelection !== undefined}`);
 	let originalLabel;
 	let showingInitialProgress = false;
+	let request;
 	try {
 		const speechController = getGlobalSpeechController();
 		if (action === 'listen') {
-			if (!readActionInFlight) await handleVirtualListenAction(link, capturedSelection);
+			if (!translatedReading) await handleVirtualListenAction(link, capturedSelection);
 			return;
 		}
 		if (action === 'translated-listen' && activeReading) {
 			speechController.stop('listen');
 			activeReading?.finish();
 		}
-		if (action === 'stop-listening' || (action === 'translated-listen' && speechController.isActive(action))) {
+		if (action === 'stop-listening' || (action === 'translated-listen' && (translatedReading || speechController.isActive(action)))) {
+			translatedReading = null;
 			speechController.stop();
 			activeReading?.finish();
 			const translatedLink = activeTranslatedListenLink;
@@ -174,6 +176,10 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 			return;
 		}
 		if (link?.dataset.selectionActionPending === '1') return;
+		if (action === 'translated-listen') {
+			request = {};
+			translatedReading = request;
+		}
 		if (link) {
 			originalLabel = link.innerText;
 			link.dataset.selectionActionPending = '1';
@@ -193,18 +199,14 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 			if (translateActionInFlight) return;
 			await handleVirtualTranslateAction(link, snapshot);
 		} else if (action === 'translated-listen') {
-			if (readActionInFlight) return;
-			readActionInFlight = true;
-			try {
-				await handleVirtualTranslatedListenAction(link, snapshot);
-			} finally {
-				readActionInFlight = false;
-			}
+			if (translatedReading !== request) return;
+			await handleVirtualTranslatedListenAction(link, snapshot, request);
 		}
 	} catch (error) {
 		console.error(`[Select Action] ${action} failed: ${error.message}`);
 		trigger_error(error.message);
 	} finally {
+		if (request && translatedReading === request) translatedReading = null;
 		if (showingInitialProgress) {
 			delete link.dataset.selectionActionPending;
 			if (link.innerText === '⏳ Processing…' || (link.innerText === '⏳ Loading…' &&
@@ -299,7 +301,7 @@ async function syncTranslatedListenLinkContent(link) {
 	if (activeTranslatedListenLink !== link) link.innerText = descriptor.label;
 }
 
-async function handleVirtualTranslatedListenAction(link, selectionInfo) {
+async function handleVirtualTranslatedListenAction(link, selectionInfo, request) {
 	const speechController = getGlobalSpeechController();
 	const textToTranslate = selectionInfo?.html ? cleanHtmlForSpeech(selectionInfo.html)
 		: cleanTextForSpeech(selectionInfo?.text || '');
@@ -309,6 +311,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo) {
 	}
 	if (!await checkUserTrial()) return;
 	const descriptor = await getTranslatedListenButtonDescriptor();
+	if (translatedReading !== request) return;
 	activeTranslatedListenLink = link;
 	if (link) link.innerText = '⏳ Loading…';
 	const onStart = () => {
@@ -316,6 +319,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo) {
 	};
 	try {
 		const translationResult = await window.translateText(textToTranslate, { targetLanguage: descriptor.code, preventAutoFlip: true });
+		if (translatedReading !== request) return;
 		if (link && activeTranslatedListenLink === link) link.innerText = '⏳ Loading…';
 		const translatedText = String(translationResult && typeof translationResult === 'object'
 			? translationResult.text || '' : translationResult || '').trim();
@@ -326,7 +330,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo) {
 			return;
 		}
 		const utterance = await createReadingUtterance(spokenText, descriptor.code);
-		if (activeTranslatedListenLink !== link) return;
+		if (translatedReading !== request || activeTranslatedListenLink !== link) return;
 		utterance.onend = async () => {
 			if (activeTranslatedListenLink === link) {
 				activeTranslatedListenLink = null;
@@ -345,6 +349,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo) {
 		utterance.onstart = onStart;
 		speechController.speak('translated-listen', utterance);
 	} catch (error) {
+		if (translatedReading !== request) return;
 		console.error('[Ceres][Listen In] Failed to translate and read selection: ' + (error?.message || error));
 		trigger_error('Translated Listen failed: ' + (error?.message || String(error)));
 		activeTranslatedListenLink = null;
