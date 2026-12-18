@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title description">
+  <title id="title">One-Click Spell Check</title>
+  <desc id="description">An email draft with three corrected words highlighted in green above the selection toolbar.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1">
+      <stop stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#e7edfc"/>
+    </linearGradient>
+    <g id="leaf">
+      <path d="M2 32C-3 10 16 11 35 1C35 24 24 38 2 32Z" fill="#55bd47"/>
+      <path d="M0 37Q8 23 25 14" fill="none" stroke="#237c33" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0H1280V800H0Z"/>
+  <g font-family="Arial, sans-serif" fill="#15213a">
+    <use href="#leaf" transform="translate(101 72) scale(1.9)"/>
+    <text x="202" y="139" font-size="87" font-weight="700" letter-spacing="-3">One-Click Spell Check</text>
+    <rect x="76" y="207" width="1128" height="457" rx="22" fill="#fff"/>
+    <text x="130" y="272" font-size="32" font-weight="700">Friday’s meeting</text>
+    <path d="M130 308H1150" stroke="#dae1ee" stroke-width="2"/>
+    <g font-size="40">
+      <text x="130" y="385">Hi Alex,</text>
+      <text x="130" y="465">I <tspan fill="#183c28">received</tspan> the revised agreement. Could you</text>
+      <text x="130" y="529">send me your notes before our meeting</text>
+      <text x="130" y="593">tomorrow morning?</text>
+    </g>
+    <g fill="#22c55e" fill-opacity=".30">
+      <rect x="149" y="428" width="156" height="47" rx="5"/>
+      <rect x="292" y="492" width="83" height="47" rx="5"/>
+      <rect x="128" y="556" width="176" height="47" rx="5"/>
+    </g>
+    <rect x="208" y="632" width="864" height="90" rx="20" fill="#191c26"/>
+    <g font-size="29" fill="white">
+      <text x="250" y="687">Copy</text>
+      <use href="#leaf" transform="translate(378 657)"/>
+      <text x="431" y="687" font-weight="700">Spell Check</text>
+      <path d="M645 671h8l10-8v28l-10-8h-8Z" fill="#70baff"/>
+      <path d="M668 670q7 7 0 14m5-19q12 12 0 24" fill="none" stroke="#00cfff" stroke-width="3" stroke-linecap="round"/>
+      <text x="687" y="687">Listen in Greek</text>
+      <text x="917" y="687">Translate</text>
+    </g>
+    <path d="M349 656V698M630 656V698M895 656V698" stroke="#525762" stroke-width="2"/>
+    <path d="M554 699L554 763L570 748L582 774L596 767L583 741L607 741Z" fill="#101321" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>
