@@ -16,7 +16,6 @@ dictionaries/hunspell-el/valid-words-source.json
 !common/message-manager-review.js
 !common/message-manager-trial.js
 !common/storage-adapter.js
-!common/speech-synthesis.js
 !common/lpc-machine.js
 
 # Popup, content scripts, workers and OCR

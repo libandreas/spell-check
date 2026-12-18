@@ -1,5 +1,41 @@
 'use strict';
 
+async function initializeSpeechSynthesisSetting() {
+	const radios = document.querySelectorAll('input[name="speech-synthesis"]');
+	if (!radios.length) return;
+	let selected = 'browser';
+	function display(value) {
+		selected = value === 'lpc' ? 'lpc' : 'browser';
+		for (const radio of radios) radio.checked = radio.value === selected;
+	}
+	try {
+		display(await getStorageData(SPEECH_SYNTHESIS_KEY));
+	} catch (error) {
+		trigger_error(error.message);
+	}
+	for (const radio of radios) {
+		radio.disabled = false;
+		radio.addEventListener('change', async () => {
+			if (!radio.checked) return;
+			for (const input of radios) input.disabled = true;
+			try {
+				await setStorageData(SPEECH_SYNTHESIS_KEY, radio.value);
+				display(radio.value);
+			} catch (error) {
+				display(selected);
+				trigger_error(error.message);
+			} finally {
+				for (const input of radios) input.disabled = false;
+			}
+		});
+	}
+	if (isChromeExtension()) {
+		chrome.storage.onChanged.addListener((changes, area) => {
+			if (area === 'local' && changes[SPEECH_SYNTHESIS_KEY]) display(changes[SPEECH_SYNTHESIS_KEY].newValue);
+		});
+	}
+}
+
 async function initializeDefaultLanguageSetting() {
 	const languageSelect = document.getElementById('default-language');
 	if (!languageSelect) {
