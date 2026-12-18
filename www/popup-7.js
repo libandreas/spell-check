@@ -8,6 +8,12 @@ async function initializeDefaultLanguageSetting() {
 	const browserLanguage = navigator.language.replace(/_/g, '-');
 	const languageName = new Intl.DisplayNames(['en'], { type: 'language' }).of(browserLanguage.split('-')[0]);
 	languageSelect.querySelector('option[value="auto"]').textContent = `Auto-detect (${languageName}, ${browserLanguage})`;
+	const dubbingLabel = document.getElementById('live-dubbing-label');
+
+	function updateDubbingLabel() {
+		const language = languageSelect.value === 'auto' ? languageName : languageSelect.selectedOptions[0].textContent;
+		dubbingLabel.textContent = `Live Dubbing in ${language}`;
+	}
 
 	try {
 		const storedLanguage = String(await getStorageData(DEFAULT_LANGUAGE_STORAGE_KEY) || '').trim();
@@ -19,7 +25,9 @@ async function initializeDefaultLanguageSetting() {
 		console.error(`[View] Failed to load default language: ${error?.message || error}`);
 	}
 
+	updateDubbingLabel();
 	languageSelect.addEventListener('change', () => {
+		updateDubbingLabel();
 		saveDefaultLanguagePreference().catch(err => console.error(`[View] Failed to save default language preference: ${err?.message || err}`));
 	});
 }
