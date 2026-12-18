@@ -4,7 +4,7 @@
 	"default_locale": "en",
 	"name": "__MSG_extensionName__",
 	"short_name": "Spell Machine",
-	"version": "26.12.0",
+	"version": "26.12.2",
 	"minimum_chrome_version": "120",
 	"description": "__MSG_extensionDescription__",
 	"permissions": [
