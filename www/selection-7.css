@@ -1,0 +1,108 @@
+:root {
+	--odyssey-floating-right-offset: 20px;
+	--odyssey-feedback-bottom-offset: 70px;
+	--odyssey-feedback-width: min(400px, calc(100vw - (var(--odyssey-floating-right-offset) * 2)));
+}
+
+.odyssey-floating-button {
+	font-family: Noto Sans, Arial, sans-serif !important;
+}
+
+/* Floating button for text selection */
+.odyssey-floating-button {
+	position: fixed !important;
+	margin: 0 !important;
+	right: auto !important;
+	bottom: auto !important;
+	pointer-events: none !important;
+	background: rgb(30 30 35 / 70%) !important;
+	height: 36px !important;
+	padding: 0 6px !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: flex-start !important;
+	z-index: 2147483647 !important;
+	font-size: 14px !important;
+	font-weight: 300 !important;
+	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+	user-select: none !important;
+	-webkit-user-select: none !important;
+	border-radius: 8px !important;
+	/* Ensure visibility in iframes and complex DOMs */
+	visibility: visible !important;
+	opacity: 1 !important;
+	transform: translateZ(0) !important;
+	will-change: transform !important;
+	/* Prevent button from resizing when content changes */
+	width: max-content !important;
+	white-space: nowrap !important;
+	border: 1px solid rgba(255, 255, 255, 0.15) !important;
+	backdrop-filter: blur(8px);
+}
+
+.odyssey-floating-button#odyssey-selection-floating-button {
+	box-sizing: border-box !important;
+	flex-wrap: wrap !important;
+	max-width: calc(100vw - 20px) !important;
+	height: auto !important;
+	min-height: 36px !important;
+}
+
+.odyssey-floating-button[popover]:not(:popover-open) {
+	display: none !important;
+}
+
+.odyssey-floating-button::backdrop {
+	background: transparent !important;
+	pointer-events: none !important;
+}
+
+.odyssey-floating-button>a {
+	color: white !important;
+	font-weight: 300 !important;
+	text-decoration: none !important;
+	border: none !important;
+	background: none !important;
+	cursor: pointer !important;
+	font-size: 14px !important;
+	font-weight: 300 !important;
+	user-select: none !important;
+	-webkit-user-select: none !important;
+	-ms-user-select: none !important;
+	/* Actions are activated by the coordinate-based virtual click handler. */
+	pointer-events: none !important;
+	color: white !important;
+	transition: background-color 0.15s ease, transform 0.1s ease !important;
+	padding: 4px 4px !important;
+	border-radius: 4px !important;
+}
+
+/* Hover is set by the virtual pointer handler. */
+.odyssey-floating-button>a.odyssey-virtual-hover {
+	background-color: rgba(255, 255, 255, 0.2) !important;
+	transform: scale(1.02) !important;
+}
+
+.odyssey-floating-button>a {
+	font-family: Noto Sans, Arial, sans-serif !important;
+	white-space: nowrap;
+}
+
+.odyssey-floating-button>a:first-child {
+	margin-left: 0 !important;
+}
+
+@media print {
+	.odyssey-floating-button { display: none !important; }
+}
+
+::highlight(ceres-pasted-text-10) { background-color: rgba(128, 128, 128, 0.350); }
+::highlight(ceres-pasted-text-9) { background-color: rgba(128, 128, 128, 0.315); }
+::highlight(ceres-pasted-text-8) { background-color: rgba(128, 128, 128, 0.280); }
+::highlight(ceres-pasted-text-7) { background-color: rgba(128, 128, 128, 0.245); }
+::highlight(ceres-pasted-text-6) { background-color: rgba(128, 128, 128, 0.210); }
+::highlight(ceres-pasted-text-5) { background-color: rgba(128, 128, 128, 0.175); }
+::highlight(ceres-pasted-text-4) { background-color: rgba(128, 128, 128, 0.140); }
+::highlight(ceres-pasted-text-3) { background-color: rgba(128, 128, 128, 0.105); }
+::highlight(ceres-pasted-text-2) { background-color: rgba(128, 128, 128, 0.070); }
+::highlight(ceres-pasted-text-1) { background-color: rgba(128, 128, 128, 0.035); }

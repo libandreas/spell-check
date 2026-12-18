@@ -1,0 +1,172 @@
+{
+	"name": "skia-ai-sidebar",
+	"displayName": "Ceres: AI Coding Assistant with Voice",
+	"description": "AI coding assistant with voice input and speech-to-text. Chat with files, refactor code, debug errors, and review Git changes using cloud or local models.",
+	"keywords": [
+		"ai",
+		"ai-assistant",
+		"ai-chat",
+		"coding-assistant",
+		"code-assistant",
+		"chat",
+		"voice",
+		"voice-input",
+		"speech-to-text",
+		"speech recognition",
+		"dictation",
+		"transcription",
+		"stt",
+		"free",
+		"openai-compatible",
+		"deepseek",
+		"openrouter",
+		"ollama",
+		"local-models",
+		"qwen",
+		"code-review",
+		"refactor",
+		"debugging",
+		"git",
+		"terminal",
+		"selection-chat",
+		"file-chat",
+		"gpt"
+	],
+	"version": "26.10.52",
+	"publisher": "pa-andreas",
+	"author": "Andreas Express",
+	"homepage": "https://ceres-assistant.com",
+	"icon": "favicon-chrome-7.png",
+	"main": "extension.js",
+	"engines": {
+		"vscode": "^1.80.0"
+	},
+	"activationEvents": [
+		"onStartupFinished",
+		"onView:SkiaSidebarChat",
+		"onUri"
+	],
+	"dependencies": {
+		"@huggingface/inference": "4.13.30",
+		"@picovoice/pvrecorder-node": "^1.2.4",
+		"form-data": "^4.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.14.1",
+		"@types/vscode": "1.80.0",
+		"@vscode/vsce": "^3.3.2",
+		"clean-css": "^5.3.3",
+		"esbuild": "^0.25.0",
+		"terser": "^5.46.2",
+		"yazl": "^2.5.1"
+	},
+	"license": "SEE LICENSE IN LICENSE",
+	"categories": [
+		"AI",
+		"Chat",
+		"Machine Learning",
+		"Programming Languages",
+		"Debuggers",
+		"Testing",
+		"Other"
+	],
+	"contributes": {
+		"configuration": {
+			"title": "Ceres",
+			"properties": {
+				"skia.storage": {
+					"type": "object",
+					"scope": "application",
+					"default": {},
+					"additionalProperties": {
+						"type": "string"
+					},
+					"description": "Ceres text settings and credentials."
+				}
+			}
+		},
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "skiaSidebar",
+					"title": "Ceres Assistant",
+					"icon": "./favicon.svg"
+				}
+			]
+		},
+		"views": {
+			"skiaSidebar": [
+				{
+					"type": "webview",
+					"id": "SkiaSidebarChat",
+					"name": "AI Sidebar",
+					"icon": "./favicon.svg"
+				}
+			]
+		},
+		"commands": [
+			{
+				"command": "skia.addFileToChat",
+				"title": "Add File to Ceres",
+				"icon": {
+					"light": "./favicon-light.svg",
+					"dark": "./favicon-dark.svg"
+				}
+			},
+			{
+				"command": "skia.addSelectionToChat",
+				"title": "Add Selected Lines to Ceres",
+				"icon": {
+					"light": "./favicon-light.svg",
+					"dark": "./favicon-dark.svg"
+				}
+			},
+			{
+				"command": "skia.addErrorToChat",
+				"title": "Add Problem to Ceres"
+			}
+		],
+		"keybindings": [
+			{
+				"command": "skia.addSelectionToChat",
+				"key": "ctrl+alt+l",
+				"mac": "cmd+alt+l",
+				"when": "editorHasSelection"
+			}
+		],
+		"menus": {
+			"explorer/context": [
+				{
+					"command": "skia.addFileToChat",
+					"group": "5_cutcopypaste@100"
+				}
+			],
+			"editor/title": [
+				{
+					"command": "skia.addFileToChat",
+					"group": "navigation"
+				}
+			],
+			"editor/title/context": [
+				{
+					"command": "skia.addFileToChat",
+					"group": "5_cutcopypaste@100"
+				}
+			],
+			"editor/context": [
+				{
+					"command": "skia.addFileToChat",
+					"group": "5_cutcopypaste@100"
+				},
+				{
+					"command": "skia.addSelectionToChat",
+					"when": "editorHasSelection",
+					"group": "5_cutcopypaste@101"
+				}
+			]
+		},
+		"configurationDefaults": {
+			"editor.inlayHints.enabled": "onUnlessPressed"
+		}
+	}
+}

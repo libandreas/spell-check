@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Spell Check - Translate - Live Dubbing / Spell Machine</title>
+	<meta property="og:image" content="../social-preview.jpg">
+	<link rel="stylesheet" href="api-manager-7.css">
+	<link rel="stylesheet" href="../common/errors-handler.css">
+	<script defer src="tab-7.js"></script>
+	<script defer src="../common/storage-adapter.js"></script>
+	<script defer src="../common/errors-handler.js"></script>
+	<script defer src="popup-7.js"></script>
+	<script defer src="../common/message-manager-trial.js"></script>
+</head>
+<body class="spell-settings-popup">
+	<main id="settingsdiv">
+		<div class="custom-api-box">
+			<button id="close-settings" class="close-button" type="button" aria-label="Close" title="Close">×</button>
+			<div class="historybox">
+				<div class="settings-section">
+					<h4>Tools</h4>
+					<button id="extract-page-button" class="api-input" type="button">🔍 Extract text from this page</button>
+					<button id="extract-text-button" class="api-input" type="button">🖥️ Extract text from desktop</button>
+				</div>
+				<div class="settings-section">
+					<h4>Settings</h4>
+					<div class="form-group">
+						<label for="default-language">Default language</label>
+						<select id="default-language" name="default-language" class="api-input">
+							<option value="auto">Auto-detect</option>
+							<option value="bg-BG">Bulgarian</option>
+							<option value="da-DK">Danish</option>
+							<option value="en-US">English</option>
+							<option value="fr-FR">French</option>
+							<option value="de-DE">German</option>
+							<option value="el-GR">Greek</option>
+							<option value="he-IL">Hebrew</option>
+							<option value="hu-HU">Hungarian</option>
+							<option value="id-ID">Indonesian</option>
+							<option value="ja-JP">Japanese</option>
+							<option value="pt-BR">Portuguese (Brazil)</option>
+							<option value="ro-RO">Romanian</option>
+							<option value="zh-CN">Simplified Chinese</option>
+							<option value="es-ES">Spanish (Spain)</option>
+							<option value="tr-TR">Turkish</option>
+						</select>
+						<p class="language-help"><small><em>Used for OCR, translation and reading translated text aloud.</em></small></p>
+						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> Hide the selection toolbar</label>
+					</div>
+				</div>
+				<div class="settings-section not-in-vscode">
+					<h4>License key</h4>
+					<p>Paste your purchased license key.</p>
+					<div class="form-group">
+						<!-- <label for="license-key-input">License Key:</label> -->
+						<input type="text" id="license-key-input" class="api-input" placeholder="Enter your license key">
+					</div>
+					<div class="api-info">
+						<p><small>Status: <span id="license-key-status">Loading license status...</span></small></p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</main>
+</body>
+</html>

@@ -1,0 +1,76 @@
+{
+	"manifest_version": 3,
+	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzpT2bmWtghedBKjTuC1H0INlIw7L75aairx7Vk8snssLI/GjUPL1K6P15nrRL+wCI3osvMznXaczz7oJPp73T85JLIiW6Al1LiwNSmmmxfYWezArG2KqSKxHkbV96d6q30FJXi2b4a2w1iNg7+1nN2D7GA9GLg5cJZdeOfugcrTIFbC/BPPFvQG/LY0m5Q86DPhX7qpgIJOZQx+WzgbRl3vkD6vob+FkjjeSXBwI9E0lFQArh4U2VnETt3qq9rwMOz0gIXiT3g31Gijr+e9MXPX4mMYTw9CiMu8R+jVpcPScdh5LdP/g2XPFa4uIT8iQmowxQshOVeAqRFwYBMZRlQIDAQAB",
+	"default_locale": "en",
+	"name": "__MSG_extensionName__",
+	"short_name": "Spell Machine",
+	"version": "26.12.0",
+	"minimum_chrome_version": "120",
+	"description": "__MSG_extensionDescription__",
+	"permissions": [
+		"activeTab",
+		"offscreen",
+		"storage",
+		"clipboardWrite",
+		"contextMenus"
+	],
+	"host_permissions": [
+		"https://api.gumroad.com/*"
+	],
+	"content_scripts": [
+		{
+			"matches": [
+				"<all_urls>"
+			],
+			"exclude_globs": [
+				"https://ceres-assistant.com/www/openrouter-callback.html*",
+				"https://ceres-assistant.com/www/huggingface-callback.html*"
+			],
+			"js": [
+				"www/tab-7.js",
+				"www/ocr-window.js",
+				"www/marked-7.min.js",
+				"www/html-to-md-7.browser.umd.js",
+				"common/errors-handler.js",
+				"common/storage-adapter.js",
+				"common/message-manager-trial.js",
+				"common/message-manager-review.js",
+				"www/selection-shared-7.js",
+				"www/lpc-machine.js",
+				"www/translate.js",
+				"www/spell-check.js",
+				"www/generic-paste.js",
+				"www/selection-7.js"
+			],
+			"css": [
+				"common/errors-handler.css",
+				"www/selection-7.css",
+				"www/tab-7.css"
+			],
+			"all_frames": true,
+			"match_origin_as_fallback": true
+		}
+	],
+	"background": {
+		"service_worker": "www/popup-7.js"
+	},
+	"action": {
+		"default_title": "Spell Machine",
+		"default_popup": "www/index-7.html",
+		"default_icon": {
+			"16": "favicon-chrome-7.png",
+			"32": "favicon-chrome-7.png",
+			"48": "favicon-chrome-7.png",
+			"128": "favicon-chrome-7.png"
+		}
+	},
+	"content_security_policy": {
+		"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+	},
+	"icons": {
+		"16": "favicon-chrome-7.png",
+		"32": "favicon-chrome-7.png",
+		"48": "favicon-chrome-7.png",
+		"128": "favicon-chrome-7.png"
+	}
+}

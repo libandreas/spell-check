@@ -1,0 +1,36 @@
+::highlight(speakleaf-spelling-errors) { background-color: rgba(220, 38, 38, 0.25); }
+
+::highlight(ceres-spell-correction-10) { background-color: rgba(34, 197, 94, 0.350); }
+::highlight(ceres-spell-correction-9) { background-color: rgba(34, 197, 94, 0.315); }
+::highlight(ceres-spell-correction-8) { background-color: rgba(34, 197, 94, 0.280); }
+::highlight(ceres-spell-correction-7) { background-color: rgba(34, 197, 94, 0.245); }
+::highlight(ceres-spell-correction-6) { background-color: rgba(34, 197, 94, 0.210); }
+::highlight(ceres-spell-correction-5) { background-color: rgba(34, 197, 94, 0.175); }
+::highlight(ceres-spell-correction-4) { background-color: rgba(34, 197, 94, 0.140); }
+::highlight(ceres-spell-correction-3) { background-color: rgba(34, 197, 94, 0.105); }
+::highlight(ceres-spell-correction-2) { background-color: rgba(34, 197, 94, 0.070); }
+::highlight(ceres-spell-correction-1) { background-color: rgba(34, 197, 94, 0.035); }
+
+.ceres-spell-control-overlay {
+	position: fixed !important;
+	inset: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	pointer-events: none !important;
+	overflow: hidden !important;
+	z-index: 2147483647 !important;
+}
+.ceres-spell-control-overlay::backdrop { background: transparent; pointer-events: none; }
+.ceres-spell-control-mirror {
+	position: absolute !important;
+	box-sizing: border-box !important;
+	margin: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	color: transparent !important;
+	-webkit-text-fill-color: transparent !important;
+	pointer-events: none !important;
+	user-select: none !important;
+}

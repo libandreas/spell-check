@@ -1,0 +1,143 @@
+'use strict';
+
+let creatingDocument;
+
+async function ensureToolsDocument(trace) {
+	if (creatingDocument) {
+		trace?.('offscreen creation already pending');
+		return creatingDocument;
+	}
+	if (await chrome.offscreen.hasDocument()) {
+		trace?.('offscreen reused');
+		return;
+	}
+	if (!creatingDocument) {
+		trace?.('creating www/offscreen-7.html');
+		creatingDocument = chrome.offscreen.createDocument({
+			url: 'www/offscreen-7.html',
+			reasons: ['DISPLAY_MEDIA', 'WORKERS', 'DOM_PARSER', 'CLIPBOARD'],
+			justification: 'Capture screens, recognise selected text locally, copy it to the clipboard and check spelling with formatting.'
+		}).finally(() => { creatingDocument = null; });
+	}
+	return creatingDocument;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+	if (message.type !== 'prepare-ocr' || sender.id !== chrome.runtime.id) return false;
+	ensureToolsDocument().then(() => respond({ success: true }), error => respond({ error: error.message }));
+	return true;
+});
+
+const SELECT_ACTION_MENU_ID = 'select-action';
+let contextMenuUpdate = Promise.resolve();
+const spellCheckRequestTargets = new Map();
+
+const selectionActions = {
+	listen: 'Listen',
+	'translated-listen': 'Listen in your language',
+	'stop-listening': 'Stop listening',
+	'spell-check': 'Spell Check',
+	translate: 'Translate'
+};
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	if (message.type !== 'SPEAKLEAF_CONTEXT_MENU_STATE' || sender.id !== chrome.runtime.id || !sender.tab) return false;
+	const update = contextMenuUpdate.then(async () => {
+		const reading = message.hasText;
+		await chrome.contextMenus.update('translate', { title: message.translateLabel, visible: message.hasText && message.editable });
+		await chrome.contextMenus.update('spell-check', { visible: message.hasText && message.editable });
+		const visible = {
+			listen: reading && !message.speaking,
+			'translated-listen': reading && !message.speaking,
+			'stop-listening': message.speaking === true
+		};
+		await Promise.all(Object.entries(visible).map(([action, show]) => {
+			const properties = { visible: Boolean(show) };
+			if (action === 'translated-listen') properties.title = message.listenLabel;
+			return chrome.contextMenus.update(action, properties);
+		}));
+	});
+	contextMenuUpdate = update.catch(error => {
+		console.error(`[Select Action] Menu update failed: ${error.message}`);
+	});
+	update.then(() => sendResponse({ success: true }), error => sendResponse({ success: false, error: error.message }));
+	return true;
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+	if (!Object.hasOwn(selectionActions, info.menuItemId) || typeof tab?.id !== 'number') return;
+	chrome.tabs.sendMessage(tab.id, {
+		type: 'SPEAKLEAF_CONTEXT_ACTION', action: info.menuItemId
+	}, { frameId: info.frameId ?? 0 }).catch(error => {
+		console.error(`[Select Action] Action delivery failed: ${error.message}`);
+	});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	if (message.type === 'CERES_SPELL_CHECK_LOG' && message.target === 'service-worker') {
+		const destination = spellCheckRequestTargets.get(message.requestId);
+		if (destination) chrome.tabs.sendMessage(destination.tabId, { ...message, target: 'spell-check-client' },
+			{ frameId: destination.frameId }).catch(error => console.warn(`[Spell Check] Log delivery failed: ${error.message}`));
+		return false;
+	}
+	if (message.type === 'CERES_SPELL_CHECK' && message.target === 'service-worker') {
+		if (sender.id !== chrome.runtime.id || !sender.tab) return false;
+		(async () => {
+			spellCheckRequestTargets.set(message.requestId, { tabId: sender.tab.id, frameId: sender.frameId });
+			const started = performance.now();
+			const trace = stage => {
+				chrome.tabs.sendMessage(sender.tab.id, {
+					type: 'CERES_SPELL_CHECK_LOG', target: 'spell-check-client', level: 'timing', requestId: message.requestId,
+					text: `service worker | ${stage} | elapsedMs=${(performance.now() - started).toFixed(1)}`
+				}, { frameId: sender.frameId }).catch(error => console.warn(`[Spell Check] request=${message.requestId} | ${error.message}`));
+			};
+			try {
+				if (typeof message.text !== 'string' || !message.text.trim()) throw new Error('Select text first.');
+				trace('received');
+				await ensureToolsDocument(trace);
+				trace('offscreen ready');
+				const result = await chrome.runtime.sendMessage({ ...message, target: 'offscreen' });
+				trace('offscreen returned');
+				return result;
+			} finally {
+				spellCheckRequestTargets.delete(message.requestId);
+			}
+		})().then(sendResponse, error => sendResponse({ success: false, requestId: message.requestId, error: error.message }));
+		return true;
+	}
+
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+	if (message.type === 'CERES_SPELL_LANGUAGE' && message.target === 'service-worker') {
+		if (sender.id !== chrome.runtime.id || sender.tab) return false;
+		chrome.i18n.detectLanguage(message.text).then(detection => {
+			sendResponse({ success: true, language: detection.languages[0]?.language });
+		}, error => sendResponse({ success: false, error: error.message }));
+		return true;
+	}
+	return false;
+});
+
+function createContextMenus() {
+	contextMenuUpdate = contextMenuUpdate.then(async () => {
+		await chrome.contextMenus.removeAll();
+		chrome.contextMenus.create({
+			id: SELECT_ACTION_MENU_ID,
+			title: 'Select Action',
+			contexts: ['selection']
+		});
+		for (const [id, title] of Object.entries(selectionActions)) {
+			chrome.contextMenus.create({
+				id, title, parentId: SELECT_ACTION_MENU_ID,
+				contexts: ['selection'],
+				visible: id !== 'stop-listening'
+			});
+		}
+	}).catch(error => {
+		console.error(`[Context Menu] Could not update actions: ${error.message}`);
+	});
+	return contextMenuUpdate;
+}
+chrome.runtime.onStartup.addListener(() => { void createContextMenus(); });
+chrome.runtime.onInstalled.addListener(() => { void createContextMenus(); });

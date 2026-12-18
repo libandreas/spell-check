@@ -1,0 +1,62 @@
+# Proprietary engines and license validation
+generic-paste.js
+leipzig-machine.js
+lpc-machine.js
+/common/message-manager.js
+/common/message-manager-trial.js
+
+# Local dictionaries and OCR language data
+dictionaries/
+tessdata/
+*.aff
+*.dic
+*.traineddata
+*.traineddata.gz
+
+# Credentials and local settings
+.env
+.env.*
+rclone.conf
+*.cred
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+client_secret*.json
+.npmrc
+
+# Development and publishing tools
+/common/backup.mjs
+/common/build-publish-chrome.js
+*.php
+.vscode/
+.well-known/appspecific/
+AGENTS.md
+node_modules/
+
+# Tests, experiments and screenshots
+tools/
+reports/
+tests/
+test/
+demo/
+demos/
+experiments/
+screenshots/
+*.test.js
+*.spec.js
+
+# Packages, backups and temporary files
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.crx
+*.vsix
+*.bak
+*.backup
+*.log
+*.tmp
+*.insyncdl
