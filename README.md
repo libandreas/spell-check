@@ -12,6 +12,8 @@ Spell checking is also available for Bulgarian, Danish, French, German, Indonesi
 
 Listen to selected text or a translation in your preferred language. You can listen to passages that mix Greek and English without switching voices manually.
 
+If **Listen in Greek** uses an English voice, your browser may lack a Greek voice. The same can happen with other languages. If a voice is missing, manually switch from **Browser** to **LPC** in the speech synthesis settings and try again.
+
 ## Public source code and proprietary components
 
 The public source covers the user interface, browser integration, translation features, and OCR workflow. The following components are private and excluded from this repository.

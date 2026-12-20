@@ -282,6 +282,7 @@ async function initializeStorage() {
 	const started = performance.now();
 	let previous = started;
 	const mark = stage => {
+		if (globalThis.chrome?.runtime?.id && location.protocol !== 'chrome-extension:') return;
 		const now = performance.now();
 		console.log(`[Startup] storage ${stage} stepMs=${(now - previous).toFixed(1)} totalMs=${(now - started).toFixed(1)} timeMs=${now.toFixed(1)}`);
 		previous = now;

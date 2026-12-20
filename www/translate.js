@@ -36,7 +36,8 @@ async function resolveTranslateLanguagePair(inputText, options = {}) {
 	if (!options.sourceLanguage && inputText) {
 		try {
 			sourceLanguageCode = normalizeLanguageCode(await detectLanguage(inputText)) || 'en';
-		} catch (_) {
+		} catch (error) {
+			if (options.traceReading) console.warn(`[Listen in] detection failed=${error} code=${error?.code ?? ''} fallback=en`);
 			sourceLanguageCode = 'en';
 		}
 	}

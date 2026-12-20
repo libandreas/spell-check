@@ -309,6 +309,7 @@ function getSkiaSpeechController() {
 			const onEnd = utterance.onend;
 			const onError = utterance.onerror;
 			const synthesis = utterance.engine === 'lpc' ? null : window.speechSynthesis;
+			const traceReading = owner === 'translated-listen';
 			let voiceTimer;
 			let started = false;
 			const finish = (callback, event) => {
@@ -346,7 +347,8 @@ function getSkiaSpeechController() {
 				// A listed voice can be unavailable at playback time. Never replay a partial reading.
 				if (!started && !state.isStopping && getPrimaryLanguageCode(utterance.lang) !== 'en'
 					&& (event.error === 'voice-unavailable' || event.error === 'language-unavailable')) {
-					console.warn('[Speech] ' + utterance.lang + ': ' + event.error);
+					if (traceReading) console.warn(`[Listen in] fallback=${utterance.lang}->en-US error=${event.error}`);
+					else console.warn('[Speech] ' + utterance.lang + ': ' + event.error);
 					try {
 						const english = new SpeechSynthesisUtterance(utterance.text);
 						english.lang = 'en-US';
@@ -535,9 +537,7 @@ async function clearSpellCheckSelection(selectionInfo) {
 }
 
 async function executeSelectionAction(action, link = null, capturedSelection) {
-	const started = performance.now();
 	const requestId = action === 'spell-check' ? crypto.randomUUID() : null;
-	if (requestId) console.log(`[Spell Check] request=${requestId} | action started | captured=${capturedSelection !== undefined}`);
 	let originalLabel;
 	let showingInitialProgress = false;
 	let request;
@@ -579,7 +579,7 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 		if (['spell-check', 'translate'].includes(action) && !editable) throw new Error('Select editable text first.');
 		const snapshot = { ...selection, range: selection.range?.cloneRange() };
 		if (action === 'spell-check') {
-			await handleVirtualSpellCheckAction(link, snapshot, requestId, started);
+			await handleVirtualSpellCheckAction(link, snapshot, requestId);
 		} else if (action === 'translate') {
 			if (translateActionInFlight) return;
 			await handleVirtualTranslateAction(link, snapshot);
@@ -703,7 +703,9 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo, request)
 		if (link && activeTranslatedListenLink === link) link.innerText = '⏹️ Stop';
 	};
 	try {
-		const translationResult = await window.translateText(textToTranslate, { targetLanguage: descriptor.code, preventAutoFlip: true });
+		const translationResult = await window.translateText(textToTranslate, {
+			targetLanguage: descriptor.code, preventAutoFlip: true, traceReading: true
+		});
 		if (translatedReading !== request) return;
 		if (link && activeTranslatedListenLink === link) link.innerText = '⏳ Loading…';
 		const translatedText = String(translationResult && typeof translationResult === 'object'
@@ -878,7 +880,6 @@ async function runSpellToolbarAction(link) {
 	if (!action) return;
 	const stopping = action === 'translated-listen' && getGlobalSpeechController().isActive(action);
 	if (action !== 'listen' && !stopping && shouldSkipVirtualAction(link, action, 1200)) {
-		if (action === 'spell-check') console.log('[Spell Check] duplicate action skipped | windowMs=1200');
 		return;
 	}
 	await executeSelectionAction(action, link);

@@ -5,29 +5,16 @@ let spellCheckInProgress = false;
 chrome.runtime.onMessage.addListener(message => {
 	if (message.type !== 'CERES_SPELL_CHECK_LOG' || message.target !== 'spell-check-client') return false;
 	if (message.level === 'error') console.error(message.text);
-	else if (message.level === 'timing' || message.level === 'log') {
-		console.log(`[Spell Check] request=${message.requestId} | ${message.text}`);
-	}
 	else if (message.level === 'notice') trigger_notice(message.text);
 	return false;
 });
 
-async function handleVirtualSpellCheckAction(link, current, requestId = crypto.randomUUID(), started = performance.now()) {
-	if (spellCheckInProgress) {
-		console.log(`[Spell Check] request=${requestId} | skipped: check in progress`);
-		return;
-	}
+async function handleVirtualSpellCheckAction(link, current, requestId = crypto.randomUUID()) {
+	if (spellCheckInProgress) return;
 	spellCheckInProgress = true;
 	const originalLabel = link?.innerText;
 	const originalTitle = link?.title;
 	const action = 'Spell Check';
-	let previous = started;
-	const trace = stage => {
-		const now = performance.now();
-		console.log(`[Spell Check] request=${requestId} | ${stage} | stepMs=${(now - previous).toFixed(1)} | totalMs=${(now - started).toFixed(1)}`);
-		previous = now;
-	};
-	trace('selection ready');
 	const progress = message => {
 		if (message.type !== 'CERES_SPELL_CHECK_LOG' || message.target !== 'spell-check-client' ||
 			message.requestId !== requestId || message.level !== 'progress') return;
@@ -46,23 +33,18 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 		const text = String(selectionInfo.text || '');
 		if (!text.trim()) throw new Error('Select text first.');
 		const allowed = await checkUserTrial();
-		trace(`trial checked | allowed=${Boolean(allowed)}`);
 		if (!allowed) return;
 		const plainText = selectionInfo.type === 'input-textarea' || !selectionInfo.html;
 		const markdown = plainText ? null : suryadarsan.htmlToMd(selectionInfo.html);
 		if (link) link.innerText = '⏳ Checking…';
-		trace(`sending selection | type=${selectionInfo.type} | chars=${text.length} | plainText=${plainText}`);
 		const response = await chrome.runtime.sendMessage({
 			type: 'CERES_SPELL_CHECK', target: 'service-worker', requestId,
 			text, markdown, plainText
 		});
-		trace(`service worker returned | success=${response?.success}`);
 		if (!response.success) throw new Error(response.error);
 		if (response.processingErrors?.length) trigger_error(response.processingErrors.join('\n'));
-		console.log(`[Spell Check] request=${requestId} | response | changed=${response.changed} | corrections=${response.corrections.length} | chars=${response.text.length}`);
 		if (!response.corrections.length && !response.changed) {
 			await clearSpellCheckSelection(selectionInfo);
-			trace('selection cleared');
 			return;
 		}
 		const html = plainText ? '' : formatMessageWithMarkdownJS(response.markdown);
@@ -93,7 +75,6 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 			}
 			corrections.push({ ...correction, start, end: last + 1 });
 		}
-		trace('formatting and highlight mapping complete');
 		const result = await replaceCurrentSelectionFromFloatingToolbar(finalText, html, selectionInfo, {
 			highlightInsertedText: false,
 
@@ -102,10 +83,8 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 			useCapturedSelection: true,
 			corrections: corrections.length ? corrections : null
 		});
-		trace(`replacement complete | success=${result.success} | highlights=${corrections.length}`);
 		if (!result.success) throw new Error(result.message);
 		if (!response.processingErrors?.length) await checkUserReviewPrompt();
-		trace('review step complete');
 	} catch (error) {
 		console.error(`[${action}] request=${requestId} | Failed: ${error.stack || error.message || String(error)}`);
 		trigger_error(error.message || String(error));
@@ -116,7 +95,6 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 			link.innerText = originalLabel;
 			link.title = originalTitle;
 		}
-		console.log(`[Spell Check] request=${requestId} | action ended | elapsed=${Math.round(performance.now() - started)}ms`);
 	}
 }
 
