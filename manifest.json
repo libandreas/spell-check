@@ -3,7 +3,7 @@
 	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzpT2bmWtghedBKjTuC1H0INlIw7L75aairx7Vk8snssLI/GjUPL1K6P15nrRL+wCI3osvMznXaczz7oJPp73T85JLIiW6Al1LiwNSmmmxfYWezArG2KqSKxHkbV96d6q30FJXi2b4a2w1iNg7+1nN2D7GA9GLg5cJZdeOfugcrTIFbC/BPPFvQG/LY0m5Q86DPhX7qpgIJOZQx+WzgbRl3vkD6vob+FkjjeSXBwI9E0lFQArh4U2VnETt3qq9rwMOz0gIXiT3g31Gijr+e9MXPX4mMYTw9CiMu8R+jVpcPScdh5LdP/g2XPFa4uIT8iQmowxQshOVeAqRFwYBMZRlQIDAQAB",
 	"default_locale": "en",
 	"name": "__MSG_extensionName__",
-	"short_name": "Spell Machine",
+	"short_name": "Speak Leaf",
 	"version": "26.12.4",
 	"minimum_chrome_version": "120",
 	"description": "__MSG_extensionDescription__",
@@ -55,7 +55,7 @@
 		"service_worker": "www/popup-7.js"
 	},
 	"action": {
-		"default_title": "Spell Machine",
+		"default_title": "Speak Leaf",
 		"default_popup": "www/index-7.html",
 		"default_icon": {
 			"16": "favicon-chrome-7.png",

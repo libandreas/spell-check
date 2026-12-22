@@ -4,7 +4,7 @@ const DEFAULT_LANGUAGE_STORAGE_KEY = '.skia/language.txt';
 const APP_GUMROAD_PRODUCT_IDS = ['d_Dl_OOQ1VBU5kZc3p7p0A=='];
 const MSG_MANAGER_TRIAL_DAYS = 14;
 const APP_MARKETPLACE_PURCHASE_URL = 'https://andreaspa.gumroad.com/l/spell-check';
-const MSG_MANAGER_TRIAL_APP_NAME = 'Spell Machine';
+const MSG_MANAGER_TRIAL_APP_NAME = 'Speak Leaf';
 const APP_MARKETPLACE_REVIEW_URL = `https://chromewebstore.google.com/detail/${chrome.runtime.id}?authuser=0`;
 const MSG_MANAGER_REVIEW_PROMPT_FIRST_THRESHOLD = 2;
 const MSG_MANAGER_REVIEW_PROMPT_SECOND_THRESHOLD = 5;
