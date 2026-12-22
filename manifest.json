@@ -56,7 +56,7 @@
 	},
 	"action": {
 		"default_title": "Speak Leaf",
-		"default_popup": "www/index-7.html",
+		"default_popup": "www/index.html",
 		"default_icon": {
 			"16": "favicon-chrome-7.png",
 			"32": "favicon-chrome-7.png",

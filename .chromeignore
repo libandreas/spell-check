@@ -22,7 +22,7 @@ dictionaries/hunspell-el/valid-words-source.json
 !www/api-manager-7.css
 !www/generic-paste.js
 !www/html-to-md-7.browser.umd.js
-!www/index-7.html
+!www/index.html
 !www/leipzig-machine.js
 !www/marked-7.min.js
 !www/nspell-worker.js

@@ -3,7 +3,7 @@
 let capturing = false;
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-	if (message.type !== 'start-ocr' || sender.url !== chrome.runtime.getURL('www/index-7.html')) return;
+	if (message.type !== 'start-ocr' || sender.url !== chrome.runtime.getURL('www/index.html')) return;
 	if (capturing) {
 		respond({ error: 'A capture is already in progress.' });
 		return false;

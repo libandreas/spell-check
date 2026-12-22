@@ -81,7 +81,7 @@ if (typeof document === 'undefined') {
 	importScripts('selection-worker-7.js');
 	chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		let capture;
-		if (message.type === 'capture-page' && sender.url === chrome.runtime.getURL('www/index-7.html')) {
+		if (message.type === 'capture-page' && sender.url === chrome.runtime.getURL('www/index.html')) {
 			capture = capturePage(message.windowId);
 		} else if (message.type === 'ocr-result' && sender.url === chrome.runtime.getURL('www/offscreen-7.html')) {
 			capture = finishCapture(message);
