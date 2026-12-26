@@ -51,6 +51,7 @@ function getApplicationStorageSetting(key) {
 const syncedOAuthKeys = ['huggingface-oauth', '.skia/cloudflare-oauth.json'];
 
 function getChromeStorageAreaName(key) {
+	if (String(key).startsWith('.skia/tasks/')) return 'local';
 	if (syncedOAuthKeys.includes(key)) return 'sync';
 	const setting = getApplicationStorageSetting(key);
 	if (setting === 'skia.ui-zoom.txt' || setting === 'skia.speech-synthesis.txt') return 'local';
