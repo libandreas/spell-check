@@ -28,11 +28,9 @@ client_secret*.json
 
 # Development and publishing tools
 /common/backup.mjs
-/common/build-publish-chrome.js
 *.php
 .vscode/
 .well-known/appspecific/
-AGENTS.md
 node_modules/
 
 # Tests, experiments and screenshots

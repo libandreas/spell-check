@@ -2,6 +2,7 @@
 **
 !manifest.json
 !common/build-publish-chrome.js
+!AGENTS.md
 !favicon-chrome-7.png
 !LICENSE
 !_locales/en/messages.json
@@ -64,7 +65,6 @@ dictionaries/hunspell-el/valid-words-source.json
 **/reports/**
 **/output/**
 **/node_modules/**
-**/build-*
 **/rclone.conf
 **/*.zip
 **/*.log

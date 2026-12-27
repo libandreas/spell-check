@@ -48,11 +48,13 @@ function getApplicationStorageSetting(key) {
 	return 'skia.' + normalizedKey.slice(6);
 }
 
-const syncedOAuthKeys = ['huggingface-oauth', '.skia/cloudflare-oauth.json'];
+const localOAuthKeys = ['huggingface-oauth', '.skia/cloudflare-oauth.json'];
 
 function getChromeStorageAreaName(key) {
 	if (String(key).startsWith('.skia/tasks/')) return 'local';
-	if (syncedOAuthKeys.includes(key)) return 'sync';
+	// Keep the OpenAI OAuth session and its connection credential on this device.
+	if (key === '.skia/openai-oauth.cred' || key === '.skia/ai-connection-openai-oauth.cred') return 'local';
+	if (localOAuthKeys.includes(key)) return 'local';
 	const setting = getApplicationStorageSetting(key);
 	if (setting === 'skia.ui-zoom.txt' || setting === 'skia.speech-synthesis.txt') return 'local';
 	return setting ? 'sync' : 'local';
@@ -167,6 +169,7 @@ async function listStorageEntries(directoryPath = '.', { recursive = false, excl
 }
 
 function shouldUseFileStorage(key) {
+	if (localOAuthKeys.includes(key) && isChromeExtension()) return false;
 	return typeof key === 'string' && !/^\.(?:skia|prompts)\//i.test(key.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, ''));
 }
 
@@ -317,7 +320,7 @@ async function initializeStorage() {
 				}
 			}
 			if (local[migrationKey]) return;
-			const keys = (await chrome.storage.local.getKeys()).filter(key => !syncedOAuthKeys.includes(key) && getChromeStorageAreaName(key) === 'sync');
+			const keys = (await chrome.storage.local.getKeys()).filter(key => getChromeStorageAreaName(key) === 'sync');
 			if (keys.length) {
 				const localSettings = await chrome.storage.local.get(keys);
 				const syncedSettings = await chrome.storage.sync.get(keys);
@@ -331,22 +334,6 @@ async function initializeStorage() {
 			await chrome.storage.local.set({ [migrationKey]: true });
 		});
 		mark('settings migration complete');
-		await navigator.locks.request('oauth-session-sync-migration', async () => {
-			mark('OAuth lock acquired');
-			const local = await chrome.storage.local.get(syncedOAuthKeys);
-			for (const key of Object.keys(local)) {
-				try {
-					const synced = await chrome.storage.sync.get(key);
-					if (!Object.hasOwn(synced, key)) {
-						await chrome.storage.sync.set({ [key]: local[key] });
-					}
-					await chrome.storage.local.remove(key);
-				} catch (error) {
-					console.error(`[OAuth] Sync migration failed for ${key}: ${error.message}`);
-				}
-			}
-		});
-		mark('OAuth migration complete');
 	}
 
 	// 2. Check localStorage (for non-extension environment)

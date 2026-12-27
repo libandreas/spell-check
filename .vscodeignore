@@ -5,8 +5,6 @@ common/backup.mjs
 **/tests/**
 **/test-files/**
 **/tools/**
-**/build-*.js
-!common/build-publish-vscode.js
 **/*.zip
 **/*.vsix
 **/.gradle/**
@@ -28,10 +26,6 @@ build/**
 **/remote-ui.js
 **/remote-ui.css
 **/llama-cpp.js
-**/build.mjs
-**/build.ps1
-**/build-*.mjs
-**/build-*.ps1
 **/rclone.conf
 
 # Chrome extension files

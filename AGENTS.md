@@ -11,6 +11,8 @@
 
 ## Code and tools
 
+- Add or run automatic data migrations only when the user explicitly requests them. When changing storage destinations, leave existing data in place unless the user explicitly asks to copy, move or delete it.
+
 - Never let a failure freeze the app or stop the queue. Report the failed item with the exact original error message and code when available. Release resources, restore controls, mark dependent steps as skipped and continue independent work.
 - Fix the root cause. Follow the project's existing architecture, libraries and conventions. Reuse existing functions and write complete, readable blocks. Avoid unnecessary helpers and wrappers. Let runtime errors surface without fallback paths.
 - For unexplained Chrome extension errors such as undefined functions, mention that a script may be missing or outdated. Before speculative edits, ask the user to reload the extension at `chrome://extensions`, refresh affected tabs (F5), reopen the side panel if relevant and retry.
@@ -45,7 +47,7 @@
 - Never upload automatically. For changed site files in projects with `rclone.conf`, explain why, list files and destination, then ask and wait unless already authorized for this task.
 - On Windows, once authorized, run the upload without checking for rclone first. Only if PowerShell cannot find the `rclone` command, use `winget list --id Rclone.Rclone -e` to distinguish a missing installation from a PATH issue. Install with `winget install --id Rclone.Rclone -e` only if missing. If already installed, use the existing executable. Refresh the PowerShell session as needed and retry the upload. Do not reinstall for other errors.
 - Run the commands below from the project root containing `rclone.conf`. The `my-project:` alias points to `my-server:ceres-assistant.com/htdocs`. All five apps share this directory. Keep the config local and never upload it or print its credentials.
-- `AGENTS.md` may be included in Git, build packages and authorized server uploads. Upload only files authorized for the current task. Keep credentials and local tooling files out of deployments. Use project-relative paths with forward slashes and `copy`, never `sync`.
+- `AGENTS.md` and build and publish scripts may be included in Git, build packages and authorized server uploads. Upload only files authorized for the current task. Keep credentials and other local tooling files out of deployments. Use project-relative paths with forward slashes and `copy`, never `sync`.
 - Run checks only when explicitly requested. This includes linting, syntax checks, tests, local hash comparisons, browser checks, live site requests and server comparisons such as `rclone check`, including for shared files.
 
 ```powershell
