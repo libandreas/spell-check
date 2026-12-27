@@ -640,6 +640,11 @@ async function handleVirtualListenAction(link, capturedSelection) {
 			trigger_notice('No text selected to read');
 			return;
 		}
+		if (!await checkUserTrial()) {
+			request.finish();
+			return;
+		}
+		if (activeReading !== request) return;
 		const language = getSpeechLanguageFromDetectedLanguage(await detectLanguage(text), navigator.language || 'en-US');
 		const utterance = await createReadingUtterance(text, language);
 		if (activeReading !== request) return;

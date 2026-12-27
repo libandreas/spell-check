@@ -476,6 +476,7 @@ async function triggerVirtualClickAction(link) {
 			if (shouldSkipVirtualAction(link, 'copy', 700)) return;
 			link.dataset.copyInProgress = '1';
 			try {
+				if (!await checkUserTrial()) return;
 				await handleVirtualCopyAction(link);
 			} finally {
 				delete link.dataset.copyInProgress;
