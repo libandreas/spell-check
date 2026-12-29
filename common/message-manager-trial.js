@@ -24,6 +24,13 @@ let msgManagerLicensePublicKeyPromise = null;
 let msgManagerLicenseRemoteValidationCount = 0;
 let msgManagerLicenseReady;
 
+function getMessageManagerLanguage() {
+	const language = typeof MSG_MANAGER_UI_LANGUAGE !== 'undefined'
+		? MSG_MANAGER_UI_LANGUAGE
+		: document.documentElement.lang;
+	return /^el(?:[-_]|$)/i.test(language) ? 'el' : 'en';
+}
+
 function setLicenseStatus(statusText, errorMessage) {
 	const statusElement = document.getElementById('license-key-status');
 	if (!statusElement) {
@@ -33,7 +40,7 @@ function setLicenseStatus(statusText, errorMessage) {
 	const normalizedStatusText = String(statusText || MSG_MANAGER_LICENSE_STATUS.notFound);
 	const showsUsage = normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.notFound;
 	statusElement.dataset.licenseStatus = normalizedStatusText;
-	const greek = document.documentElement.lang === 'el-GR';
+	const greek = getMessageManagerLanguage() === 'el';
 	let displayText = showsUsage ? statusElement.dataset.usageText : normalizedStatusText;
 	if (greek && !showsUsage) {
 		const status = MSG_MANAGER_LICENSE_STATUS;
@@ -450,7 +457,7 @@ function updateTrialStatus(startedAt) {
 	const status = document.getElementById('license-key-status');
 	if (!status) return;
 	clearTimeout(trialStatusTimer);
-	const greek = document.documentElement.lang === 'el-GR';
+	const greek = getMessageManagerLanguage() === 'el';
 	let text = greek ? 'Η δοκιμαστική περίοδος δεν έχει ξεκινήσει ακόμη.' : 'The trial has not started yet.';
 	if (startedAt !== undefined) {
 		const start = Number(startedAt);
@@ -517,7 +524,7 @@ async function checkUserTrial(onTrialNotice) {
 		});
 		if (!trial) return true;
 		if (!trial.expired && !trial.showWarning) return true;
-		const greek = typeof MSG_MANAGER_UI_LANGUAGE !== 'undefined' && MSG_MANAGER_UI_LANGUAGE === 'el';
+		const greek = getMessageManagerLanguage() === 'el';
 		const licensePrompt = greek
 			? `Για να συνεχίσεις να χρησιμοποιείς το ${MSG_MANAGER_TRIAL_APP_NAME}, αγόρασε άδεια χρήσης ή πληκτρολόγησε το κλειδί σου`
 			: `Purchase a license or enter your existing license key to continue using ${MSG_MANAGER_TRIAL_APP_NAME}`;
@@ -526,7 +533,7 @@ async function checkUserTrial(onTrialNotice) {
 			const title = greek ? 'Η δωρεάν δοκιμαστική περίοδος έληξε.' : 'The free trial period has ended.';
 			const screen = document.getElementById('trial-license-screen');
 			if (screen) {
-				heading.textContent = document.documentElement.lang === 'el-GR' ? 'Η δωρεάν δοκιμαστική περίοδος έληξε.' : title;
+				heading.textContent = title;
 				screen.hidden = false;
 				document.getElementById('close-trial-license').focus();
 			} else {
@@ -546,7 +553,7 @@ async function checkUserTrial(onTrialNotice) {
 		return true;
 	} catch (error) {
 		console.error(`[Trial Check] Failed: ${error?.stack || error?.message || String(error)}`);
-		const prefix = typeof MSG_MANAGER_UI_LANGUAGE !== 'undefined' && MSG_MANAGER_UI_LANGUAGE === 'el'
+		const prefix = getMessageManagerLanguage() === 'el'
 			? 'Αποτυχία ελέγχου της δοκιμαστικής περιόδου' : 'Could not check trial';
 		trigger_error(`${prefix}: ${error.message}`);
 		return false;

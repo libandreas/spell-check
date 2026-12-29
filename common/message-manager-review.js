@@ -50,7 +50,7 @@ async function checkUserReviewPrompt() {
 	const reviewLinkAttributes = marketplaceReviewUrl.startsWith('command:')
 		? ''
 		: ' target="_blank" rel="noopener noreferrer"';
-	const reviewMessage = typeof MSG_MANAGER_UI_LANGUAGE !== 'undefined' && MSG_MANAGER_UI_LANGUAGE === 'el'
+	const reviewMessage = getMessageManagerLanguage() === 'el'
 		? `Αν σου φάνηκε χρήσιμη η εφαρμογή, <a href="${marketplaceReviewUrl}"${reviewLinkAttributes}>άφησε μια αξιολόγηση</a>.`
 		: `If we've done a good job, please leave us a good rating <a href="${marketplaceReviewUrl}"${reviewLinkAttributes}>here</a>.`;
 	trigger_correct_permanent(reviewMessage, true);
