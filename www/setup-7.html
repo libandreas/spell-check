@@ -6,19 +6,23 @@
 	<title>Enable Dictate</title>
 	<link rel="icon" href="../favicon-7.png" type="image/png">
 	<link rel="stylesheet" href="api-manager-7.css">
-	<script defer src="tab-7.js"></script>
 	<script defer src="setup-7.js"></script>
 </head>
 <body class="setup-body">
 	<main class="custom-api-box">
 		<div class="settings-section setup-container">
 			<img src="../favicon-7.png" alt="Speak Leaf" width="108" height="108">
-			<h2></h2>
+			<h2>Enable Dictate</h2>
 			<div class="setup-icon" aria-hidden="true">🎙️</div>
-			<p class="setup-description" id="dictate-description"></p>
-			<p id="mic-permission-status" class="setup-description" aria-live="polite"></p>
+			<p class="setup-description">Allow microphone access to use Dictate. Speak naturally in your selected language to turn speech into text. Click Stop / Accept to insert the text or press Escape to cancel.</p>
+			<p id="mic-permission-status" class="setup-description" aria-live="polite">
+				<span id="mic-error"></span>
+				<span data-state="prompt">Click Grant permission, then choose Allow in Chrome.</span>
+				<span data-state="denied" hidden>Allow microphone access in Chrome settings, then try Dictate again.</span>
+				<span data-state="granted" hidden>Dictate is ready. Return to your text field.</span>
+			</p>
 			<div class="button-row setup-button-row">
-				<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled></button>
+				<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Grant permission 🎙️</button>
 			</div>
 		</div>
 	</main>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#071124" stop-opacity="0"/>
+      <stop offset="1" stop-color="#294769" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#142d4b"/>
+      <stop offset="1" stop-color="#244e73"/>
+    </linearGradient>
+    <radialGradient id="horizon">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#e6f3ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#e3effa" stop-opacity=".15"/>
+    </linearGradient>
+    <pattern id="ripples" width="240" height="46" patternUnits="userSpaceOnUse">
+      <path d="M-30 9 Q0 4 30 9 T90 9 T150 9 T210 9 T270 9 M-60 29 Q-30 22 0 29 T60 29 T120 29 T180 29 T240 29" fill="none" stroke="#9bbad1" stroke-width="2" opacity=".5"/>
+      <path d="M15 17h42m31 21h65m31-21h38" fill="none" stroke="#061d36" stroke-width="3" opacity=".5"/>
+    </pattern>
+    <pattern id="sparkles" width="110" height="29" patternUnits="userSpaceOnUse">
+      <path d="M4 5h34m17 3h41M20 16h53m9 7h24M0 25h24" stroke="#fff" stroke-width="3" fill="none"/>
+    </pattern>
+    <clipPath id="light-path">
+      <path d="M704 510h32l22 65-13 40 37 55-19 30 42 80-26 25 67 110 40 85H554l64-97-17-38 52-71-14-39 38-72-12-42 31-55z"/>
+    </clipPath>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v515H0z"/>
+  <path fill="url(#water)" d="M0 510h1440v490H0z"/>
+  <ellipse cx="720" cy="512" rx="330" ry="105" fill="url(#horizon)"/>
+  <path fill="url(#ripples)" d="M0 515h1440v485H0z"/>
+  <g clip-path="url(#light-path)">
+    <path fill="url(#reflection)" opacity=".4" d="M540 510h360v490H540z"/>
+    <path fill="url(#sparkles)" opacity=".8" d="M540 510h360v490H540z"/>
+  </g>
+</svg>

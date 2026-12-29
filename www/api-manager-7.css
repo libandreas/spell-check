@@ -179,10 +179,6 @@
 	line-height: 23px;
 }
 
-.spell-settings-popup[aria-busy="true"] #settingsdiv {
-	visibility: hidden;
-}
-
 .spell-settings-popup * {
 	box-sizing: border-box;
 }

@@ -1,11 +1,18 @@
 'use strict';
 
+const APP_HOST_PORT = 3214;
+// Temporary desktop pairing diagnostic. Keep signaling server reconnects enabled.
+const DESKTOP_MANUAL_PAIRING = false;
+const isExtensionContext = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
+
 const DEFAULT_LANGUAGE_STORAGE_KEY = '.skia/language.txt';
 const APP_GUMROAD_PRODUCT_IDS = ['d_Dl_OOQ1VBU5kZc3p7p0A=='];
 const MSG_MANAGER_TRIAL_DAYS = 14;
 const APP_MARKETPLACE_PURCHASE_URL = 'https://andreaspa.gumroad.com/l/spell-check';
 const MSG_MANAGER_TRIAL_APP_NAME = 'Speak Leaf';
-const APP_MARKETPLACE_REVIEW_URL = `https://chromewebstore.google.com/detail/${chrome.runtime.id}?authuser=0`;
+const APP_MARKETPLACE_REVIEW_URL = isExtensionContext
+	? `https://chromewebstore.google.com/detail/${chrome.runtime.id}?authuser=0`
+	: 'https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd?authuser=0';
 const MSG_MANAGER_REVIEW_PROMPT_FIRST_THRESHOLD = 2;
 const MSG_MANAGER_REVIEW_PROMPT_SECOND_THRESHOLD = 5;
 const MSG_MANAGER_REVIEW_PROMPT_THIRD_THRESHOLD = 10;
@@ -17,7 +24,8 @@ let translatedReading = null;
 
 const ODYSSEY_TRANSLATED_LISTEN_LINK_CLASS = 'odyssey-translated-listen-link';
 
-let uiLanguage = chrome.i18n.getUILanguage().startsWith('el') ? 'el' : 'en';
+const isSettingsPopup = isExtensionContext && location.protocol === 'chrome-extension:' && document.body?.classList.contains('spell-settings-popup');
+let uiLanguage = (isSettingsPopup || !isExtensionContext ? (document.documentElement.lang || navigator.language || 'en') : chrome.i18n.getUILanguage()).startsWith('el') ? 'el' : 'en';
 let MSG_MANAGER_UI_LANGUAGE = uiLanguage;
 let uiMessages;
 let uiRequest = 0;
@@ -26,7 +34,7 @@ let extensionRefreshMessage, listenLabel, stopLabel, loadingLabel, processingLab
 let FLOATING_TRANSLATE_DEFAULT_LABEL, DICTATE_DEFAULT_LABEL;
 
 function uiMessage(key, value) {
-	if (!uiMessages) return chrome.i18n.getMessage(key, value);
+	if (!uiMessages) return isExtensionContext ? chrome.i18n.getMessage(key, value) : key;
 	const text = uiMessages[key];
 	return value === undefined ? text : text.replaceAll('$1', () => value);
 }
@@ -41,48 +49,124 @@ function updateActionLabels() {
 	DICTATE_DEFAULT_LABEL = '🎙️ ' + uiMessage('dictate');
 }
 
-const isSettingsPopup = location.href === chrome.runtime.getURL('www/index.html');
-let popupLanguagePreference = 'auto';
-
-async function loadPopupCatalog() {
-	const cached = localStorage.getItem('popup-ui-language');
-	const preferred = cached === 'el' || cached === 'en' ? cached : uiLanguage;
-	const [settings, catalog] = await Promise.all([
-		chrome.storage.sync.get(DEFAULT_LANGUAGE_STORAGE_KEY),
-		readUiCatalog(preferred)
-	]);
-	const selected = settings[DEFAULT_LANGUAGE_STORAGE_KEY] || 'auto';
-	const locale = selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
-	const language = /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
-	const messages = language === preferred ? catalog : await readUiCatalog(language);
-	return { language, messages, selected };
-}
-
 async function loadUiLanguage() {
 	const request = ++uiRequest;
-	const catalog = isSettingsPopup
-		? await loadPopupCatalog()
-		: await chrome.runtime.sendMessage({ type: 'get-ui-catalog' });
+	const catalog = await chrome.runtime.sendMessage({ type: 'get-ui-catalog' });
 	if (request !== uiRequest) return;
 	if (catalog.error) throw new Error(catalog.error);
 	uiLanguage = MSG_MANAGER_UI_LANGUAGE = catalog.language;
 	uiMessages = catalog.messages;
-	if (isSettingsPopup) {
-		popupLanguagePreference = catalog.selected;
-		localStorage.setItem('popup-ui-language', uiLanguage);
-	}
 	if (location.protocol === 'chrome-extension:') document.documentElement.lang = uiLanguage === 'el' ? 'el-GR' : 'en';
 	updateActionLabels();
 	uiLanguageEvents.dispatchEvent(new Event('change'));
 }
 
-updateActionLabels();
-const uiLanguageReady = loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
-chrome.storage.onChanged.addListener((changes, area) => {
-	if (area === 'sync' && changes[DEFAULT_LANGUAGE_STORAGE_KEY]) {
-		loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
-	}
-});
+const uiLanguageReady = isSettingsPopup || !isExtensionContext ? null : loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
+if (!isSettingsPopup && isExtensionContext) {
+	updateActionLabels();
+	chrome.storage.onChanged.addListener((changes, area) => {
+		if (area === 'sync' && changes[DEFAULT_LANGUAGE_STORAGE_KEY]) {
+			loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
+		}
+	});
+}
+
+function traceDesktopSignaling(peer) {
+	const socket = peer.socket;
+	if (!socket) return;
+	// PeerJS 1.5.5 can return from send() before calling WebSocket.send().
+	// Trace only this peer's transport, including its replacement after reconnect.
+	const send = socket.send;
+	let transport;
+	socket.send = function (message) {
+		const ws = this._socket;
+		const label = `type=${message.type} to=${message.dst || 'server'} connection=${message.payload?.connectionId || '-'}`;
+		console.debug(`[PeerJS] send requested ${label} readyState=${ws?.readyState ?? 'absent'} disconnected=${this._disconnected}`);
+		if (ws && ws !== transport) {
+			transport = ws;
+			const sendFrame = ws.send;
+			ws.send = function (frame) {
+				const result = sendFrame.call(this, frame);
+				try {
+					const data = JSON.parse(frame);
+					if (data.type !== 'HEARTBEAT') {
+						console.debug(`[WebSocket] send returned type=${data.type} to=${data.dst || 'server'} connection=${data.payload?.connectionId || '-'} readyState=${this.readyState} bufferedBytes=${this.bufferedAmount}`);
+					}
+				} catch (error) {
+					console.warn('[WebSocket] Frame diagnostics ' + formatOriginalError(error));
+				}
+				return result;
+			};
+		}
+		try {
+			return send.call(this, message);
+		} catch (error) {
+			console.error(`[PeerJS] send failed ${label} ${formatOriginalError(error)}`);
+			throw error;
+		}
+	};
+}
+
+if (!isExtensionContext) {
+	// Capture desktop console messages before PeerJS and the host bridges start.
+	(() => {
+		const panel = document.getElementById('debug-logs');
+		if (!panel) return;
+		const output = document.getElementById('debug-output');
+		document.getElementById('copy-debug-logs').addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(output.textContent);
+				trigger_correct('Debug logs copied.');
+			} catch (error) {
+				trigger_error(error);
+				window.getSelection()?.selectAllChildren(output);
+			}
+		});
+		const report = console.error.bind(console);
+		panel.addEventListener('toggle', () => {
+			panel.querySelector('summary').textContent = panel.open ? 'Close debug logs' : 'Open debug logs';
+			if (panel.open) output.scrollTop = output.scrollHeight;
+		});
+		for (const level of ['debug', 'log', 'info', 'warn', 'error']) {
+			const original = console[level].bind(console);
+			console[level] = (...args) => {
+				original(...args);
+				try {
+					const message = args.map(value => {
+						if (value instanceof Error || value instanceof DOMException) return formatOriginalError(value);
+						// Keep raw objects (including SDP and dictation packets) in DevTools only.
+						return typeof value === 'object' && value !== null ? Object.prototype.toString.call(value) : String(value);
+					}).join(' ');
+					const follow = panel.open && output.scrollHeight - output.clientHeight - output.scrollTop < 8;
+					output.append(new Date().toISOString() + ' [' + level + '] ' + message + '\n');
+					if (output.childNodes.length > 500) output.firstChild.remove();
+					if (follow) output.scrollTop = output.scrollHeight;
+				} catch (error) {
+					report('[Debug logs] ' + formatOriginalError(error));
+				}
+			};
+		}
+		window.addEventListener('error', event => console.error(`[Window] ${event.message} @ ${event.filename}:${event.lineno}:${event.colno}`));
+		window.addEventListener('unhandledrejection', event => console.error('[Unhandled rejection]', event.reason));
+		for (const state of ['online', 'offline']) window.addEventListener(state, () => console.info('[Network] ' + state));
+	})();
+
+	document.addEventListener('DOMContentLoaded', () => {
+		const reviewLink = document.getElementById('marketplace-review-link');
+		if (reviewLink) reviewLink.href = APP_MARKETPLACE_REVIEW_URL;
+	});
+
+	// Storage callbacks required by the shared license and trial manager on desktop.
+	window.initStorage = function initStorage() {
+		return window.localStorage;
+	};
+	window.getStorageData = function getStorageData(key) {
+		return localStorage.getItem('speak-leaf:' + key);
+	};
+	window.setStorageData = function setStorageData(key, value) {
+		localStorage.setItem('speak-leaf:' + key, value);
+	};
+}
 
 const FLOATING_TRANSLATE_LABEL_DEBOUNCE_MS = 2000;
 
@@ -99,6 +183,20 @@ let translateLabelDetectRequestId = 0;
 let translateLabelSelectionText = '';
 
 const SPEECH_SYNTHESIS_KEY = '.skia/speech-synthesis.txt';
+const NATIVE_LOCAL_SPEECH_KEY = '.skia/native-local-speech.txt';
+
+async function prepareNativeSpeech(language, onProgress) {
+	const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+	if (!Recognition?.available || !('processLocally' in Recognition.prototype)) {
+		throw new Error(uiMessage('offlineSpeechUnavailable'));
+	}
+	const options = { langs: [language], processLocally: true };
+	const status = await Recognition.available(options);
+	if (status === 'available') return;
+	if (status === 'unavailable') throw new Error(uiMessage('offlineSpeechUnsupported', language));
+	onProgress(uiMessage('downloading', language));
+	if (!await Recognition.install(options)) throw new Error(uiMessage('offlineSpeechInstallFailed', language));
+}
 
 /**
  * Clean text for speech synthesis.
@@ -932,7 +1030,14 @@ async function handleDictateAction(link) {
 		const snapshot = { ...selection, range: selection.range?.cloneRange() };
 		if (cancelled || !await checkUserTrial()) return;
 		const language = await getUserPreferredLanguage();
+		const nativeLocal = await getStorageData(NATIVE_LOCAL_SPEECH_KEY) === '1';
 		if (cancelled) return;
+		if (nativeLocal) {
+			await prepareNativeSpeech(language.code, text => {
+				if (!cancelled) link.innerText = '⏳ ' + text;
+			});
+			if (cancelled) return;
+		}
 		const response = await chrome.runtime.sendMessage({ type: 'prepare-dictation' });
 		if (cancelled || response.cancelled) return;
 		if (!response.success) throw new Error(response.error);
@@ -951,11 +1056,11 @@ async function handleDictateAction(link) {
 				finish(result);
 			}
 		});
-		port.postMessage({ type: 'start', language: language.code });
+		port.postMessage({ type: 'start', language: language.code, nativeLocal });
 		const speech = await recording;
 		recordingActive = false;
 		if (cancelled || speech.cancelled) return;
-		if (speech.errorKey) throw new Error(uiMessage(speech.errorKey));
+		if (speech.errorKey) throw new Error(uiMessage(speech.errorKey, speech.errorValue));
 		if (speech.error) throw new Error(speech.error);
 		const result = await replaceCurrentSelectionFromFloatingToolbar(speech.text, null, snapshot, {
 			useCapturedSelection: true, preserveExactText: true, expectedText: '',
@@ -1089,7 +1194,7 @@ async function updateSelectionContextMenu(selectionInfo) {
 	}
 }
 
-if (location.protocol !== 'chrome-extension:') {
+if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	document.addEventListener(`odyssey-selection-changed-${chrome.runtime.id}`, event => {
 		if (!document.hasFocus() || document.hidden) return;
 		const selection = event.detail?.selectionInfo;

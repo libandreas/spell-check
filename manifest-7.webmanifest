@@ -1,0 +1,40 @@
+{
+	"id": "/spell-check/www/index.html",
+	"name": "Speak Leaf",
+	"short_name": "Speak Leaf",
+	"summary": "Dictate text from a phone to a computer",
+	"homepage_url": "https://libandreas.github.io/spell-check/",
+	"privacy_policy_url": "https://libandreas.github.io/spell-check/web/privacy-policy.html",
+	"description": "Dictate into any text field on your computer using your phone. No computer microphone needed. Phone Mic requires Windows and VB-CABLE.",
+	"start_url": "./www/index.html",
+	"scope": "./www/index.html",
+	"display": "standalone",
+	"icons": [
+		{
+			"src": "./favicon-192-7.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "./favicon-512-7.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "./favicon-192-7.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "maskable"
+		},
+		{
+			"src": "./favicon-512-7.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"lang": "en",
+	"version": "26.12.4"
+}

@@ -1,15 +1,12 @@
 'use strict';
 
-const uiCatalogs = new Map();
+function interfaceLanguage(selected) {
+	const locale = !selected || selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
+	return /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
+}
 
-async function readUiCatalog(language) {
-	if (!uiCatalogs.has(language)) {
-		const response = await fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`));
-		if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-		const entries = await response.json();
-		uiCatalogs.set(language, Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.message])));
-	}
-	return uiCatalogs.get(language);
+function popupPath(selected) {
+	return interfaceLanguage(selected) === 'el' ? 'www/popup-el.html' : 'www/popup.html';
 }
 
 async function initializeSpeechSynthesisSetting() {
@@ -50,9 +47,23 @@ async function initializeSpeechSynthesisSetting() {
 
 function initializeDefaultLanguageSetting() {
 	const languageSelect = document.getElementById('default-language');
-	if (!languageSelect) {
-		return;
+	const auto = languageSelect.querySelector('[value="auto"]');
+	const browserLanguage = navigator.language.replace(/_/g, '-');
+	const names = new Intl.DisplayNames([document.documentElement.lang], { type: 'language' });
+	auto.textContent += ` (${names.of(browserLanguage.split('-')[0])}, ${browserLanguage})`;
+	function applySelection(selected) {
+		const path = popupPath(selected);
+		if (location.pathname !== '/' + path) {
+			location.replace(chrome.runtime.getURL(path));
+			return;
+		}
+		languageSelect.value = selected || 'auto';
+		if (languageSelect.selectedIndex < 0) languageSelect.value = 'auto';
 	}
+	chrome.storage.onChanged.addListener((changes, area) => {
+		if (area === 'sync' && changes[DEFAULT_LANGUAGE_STORAGE_KEY]) applySelection(changes[DEFAULT_LANGUAGE_STORAGE_KEY].newValue);
+	});
+	getStorageData(DEFAULT_LANGUAGE_STORAGE_KEY).then(applySelection, error => trigger_error(error.message));
 	languageSelect.addEventListener('change', () => {
 		saveDefaultLanguagePreference().catch(err => console.error(`[View] Failed to save default language preference: ${err?.message || err}`));
 	});
@@ -79,7 +90,7 @@ if (typeof document === 'undefined') {
 	importScripts('selection-worker-7.js');
 	chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		let capture;
-		if (message.type === 'capture-page' && sender.url === chrome.runtime.getURL('www/index.html')) {
+		if (message.type === 'capture-page' && [chrome.runtime.getURL('www/popup.html'), chrome.runtime.getURL('www/popup-el.html')].includes(sender.url)) {
 			capture = capturePage(message.windowId);
 		} else if (message.type === 'ocr-result' && sender.url === chrome.runtime.getURL('www/offscreen-7.html')) {
 			capture = finishCapture(message);
@@ -99,60 +110,31 @@ if (typeof document === 'undefined') {
 		return true;
 	});
 } else {
-	function renderPopupLanguage() {
-		document.title = uiMessage('extensionName');
-		for (const element of document.querySelectorAll('[data-i18n]')) {
-			element.textContent = uiMessage(element.dataset.i18n);
-		}
-		const close = document.getElementById('close-settings');
-		close.title = uiMessage('close');
-		close.setAttribute('aria-label', close.title);
-		const licenseInput = document.getElementById('license-key-input');
-		licenseInput.placeholder = uiMessage('licensePlaceholder');
-		licenseInput.setAttribute('aria-label', uiMessage('licenseKey'));
-		const status = document.getElementById('license-key-status');
-		if (!status.dataset.licenseStatus && !status.dataset.usageText) status.textContent = uiMessage('loading');
-		document.getElementById('dictate-help').textContent = uiMessage('dictateHelp');
-		const browserLanguage = navigator.language.replace(/_/g, '-');
-		const names = new Intl.DisplayNames([uiLanguage], { type: 'language' });
-		const languageSelect = document.getElementById('default-language');
-		languageSelect.value = popupLanguagePreference;
-		if (languageSelect.selectedIndex < 0) languageSelect.value = 'auto';
-		for (const option of languageSelect.options) {
-			if (option.value === 'auto') {
-				option.textContent = uiMessage('automatic', `${names.of(browserLanguage.split('-')[0])}, ${browserLanguage}`);
-			} else {
-				option.dataset.english ??= option.textContent;
-				option.textContent = uiLanguage === 'el' ? names.of(option.value) : option.dataset.english;
-			}
-		}
-	}
 	document.addEventListener('DOMContentLoaded', async () => {
-		await uiLanguageReady;
-		try {
-			renderPopupLanguage();
-		} finally {
-			document.body.setAttribute('aria-busy', 'false');
-		}
-		uiLanguageEvents.addEventListener('change', renderPopupLanguage);
 		initializeDefaultLanguageSetting();
 		void initializeSpeechSynthesisSetting();
 		const hideToolbar = document.getElementById('disable-selection-floating-toolbar');
 		const toolbarKey = '.skia/selection-floating-toolbar-disabled.txt';
-		getStorageData(toolbarKey).then(value => {
-			hideToolbar.checked = value === '1';
-		}).catch(error => trigger_error(error.message)).finally(() => { hideToolbar.disabled = false; });
-		hideToolbar.addEventListener('change', async () => {
-			hideToolbar.disabled = true;
-			try {
-				await setStorageData(toolbarKey, hideToolbar.checked ? '1' : '0');
-			} catch (error) {
-				hideToolbar.checked = !hideToolbar.checked;
-				trigger_error(error.message);
-			} finally {
-				hideToolbar.disabled = false;
-			}
-		});
+		for (const [checkbox, key] of [
+			[hideToolbar, toolbarKey],
+			[document.getElementById('native-local-speech'), NATIVE_LOCAL_SPEECH_KEY]
+		]) {
+			if (!checkbox) continue;
+			getStorageData(key).then(value => {
+				checkbox.checked = value === '1';
+			}).catch(error => trigger_error(error.message)).finally(() => { checkbox.disabled = false; });
+			checkbox.addEventListener('change', async () => {
+				checkbox.disabled = true;
+				try {
+					await setStorageData(key, checkbox.checked ? '1' : '0');
+				} catch (error) {
+					checkbox.checked = !checkbox.checked;
+					trigger_error(error.message);
+				} finally {
+					checkbox.disabled = false;
+				}
+			});
+		}
 		document.getElementById('close-settings').addEventListener('click', () => window.close());
 		const pageButton = document.getElementById('extract-page-button');
 		const desktopButton = document.getElementById('extract-text-button');
@@ -195,11 +177,11 @@ async function showCaptureError(detail) {
 
 async function capturePage(windowId) {
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
-	if (!tab) throw new Error(uiMessage('noTab'));
+	if (!tab) throw new Error((await getUiCatalog()).messages.noTab);
 	const target = await chrome.tabs.sendMessage(tab.id, { type: 'prepare-page-selection' }, { frameId: 0 });
 	const imageData = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
 	const [current] = await chrome.tabs.query({ active: true, windowId });
-	if (current?.id !== tab.id) throw new Error(uiMessage('tabChanged'));
+	if (current?.id !== tab.id) throw new Error((await getUiCatalog()).messages.tabChanged);
 	const result = await chrome.tabs.sendMessage(tab.id, {
 		type: 'select-page-area', imageData, token: target.token
 	}, { frameId: 0 });

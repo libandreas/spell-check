@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Spell Check, Read Aloud, Dictate / Speak Leaf</title>
+	<meta property="og:image" content="../social-preview.jpg">
+	<link rel="stylesheet" href="api-manager-7.css">
+	<link rel="stylesheet" href="../common/errors-handler.css">
+	<script defer src="popup-7.js"></script>
+	<script defer src="tab-7.js"></script>
+	<script defer src="../common/storage-adapter.js"></script>
+	<script defer src="../common/errors-handler.js"></script>
+	<script defer src="../common/message-manager-trial.js"></script>
+</head>
+<body class="spell-settings-popup">
+	<main id="settingsdiv">
+		<div class="custom-api-box">
+			<button id="close-settings" class="close-button" type="button" aria-label="Close" title="Close">×</button>
+			<div class="historybox">
+				<div class="settings-section">
+					<h4>Tools</h4>
+					<button id="extract-page-button" class="api-input" type="button">🔍 Extract text from this page</button>
+					<button id="extract-text-button" class="api-input" type="button">🖥️ Extract text from desktop</button>
+				</div>
+				<div class="settings-section">
+					<h4>Settings</h4>
+					<div class="form-group">
+						<label for="default-language">Default language</label>
+						<select id="default-language" name="default-language" class="api-input">
+							<option value="auto">Auto-detect</option>
+							<option value="bg-BG">Bulgarian</option>
+							<option value="da-DK">Danish</option>
+							<option value="en-US">English</option>
+							<option value="fr-FR">French</option>
+							<option value="de-DE">German</option>
+							<option value="el-GR">Greek</option>
+							<option value="he-IL">Hebrew</option>
+							<option value="hu-HU">Hungarian</option>
+							<option value="id-ID">Indonesian</option>
+							<option value="ja-JP">Japanese</option>
+							<option value="pt-BR">Portuguese (Brazil)</option>
+							<option value="ro-RO">Romanian</option>
+							<option value="zh-CN">Simplified Chinese</option>
+							<option value="es-ES">Spanish (Spain)</option>
+							<option value="tr-TR">Turkish</option>
+						</select>
+						<p class="language-help"><small><em>Sets the main language for the app.</em></small></p>
+						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> Hide the selection toolbar</label>
+					</div>
+				</div>
+				<div class="settings-section">
+					<h4>Speech recognition</h4>
+					<p><label><input type="checkbox" id="native-local-speech" disabled> Use on-device processing for dictation</label></p>
+					<a target="_blank" href="setup-7.html" style="text-decoration:none;"><button type="button" id="restart-setup-button" class="api-input">🎙️ Microphone setup</button></a>
+				</div>
+				<div class="settings-section" role="radiogroup" aria-labelledby="speech-synthesis-heading">
+					<h4 id="speech-synthesis-heading">Speech synthesis</h4>
+					<p>Choose which engine reads text aloud.</p>
+					<div class="radio-group">
+						<label><input type="radio" name="speech-synthesis" value="browser" checked disabled> Browser speech synthesis</label>
+						<label><input type="radio" name="speech-synthesis" value="lpc" disabled> LPC</label>
+					</div>
+				</div>
+				<div class="settings-section not-in-vscode">
+					<h4>License key</h4>
+					<p>Paste the license key you received with your purchase.</p>
+					<div class="form-group">
+						<input type="text" id="license-key-input" class="api-input" aria-label="License key" placeholder="Enter your license key">
+					</div>
+					<div class="api-info">
+						<p><small>Status: <span id="license-key-status">Loading…</span></small></p>
+					</div>
+					<button type="button" class="api-input" id="activate-license">Activate</button>
+				</div>
+			</div>
+		</div>
+	</main>
+</body>
+</html>

@@ -1,0 +1,258 @@
+:is(#settingsdiv, #connect-panel) {
+	display: none;
+	top: var(--top-bar-height);
+	bottom: var(--browser-bottom-inset);
+	left: 0;
+	position: fixed;
+	z-index: 10000;
+	width: 100%;
+	height: auto;
+	animation: fadeInFromNone 0.2s ease-out;
+	overflow-y: auto;
+}
+
+.settings-box {
+	background: rgb(30 30 35 / 96%);
+	border-radius: 0;
+	padding: 20px;
+	position: relative;
+	min-height: 100%;
+	z-index: 122;
+	text-align: left;
+	color: white;
+	height: auto;
+	padding-bottom: 24px;
+	padding-left: 0;
+	padding-right: 0;
+}
+
+#settingsdiv > .settings-box {
+	padding-top: 1px;
+}
+
+.settings-box a {
+	color: white;
+}
+
+.close-button {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	background: none;
+	border: none;
+	font-size: 25px;
+	line-height: 1;
+	cursor: pointer;
+	transition: color 0.2s;
+	padding: 0;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.close-button:hover {
+	background-color: var(--chat-background--textarea);
+}
+
+.form-group {
+	margin-bottom: 9px;
+}
+
+#ice-output {
+	max-height: 40vh;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+	background: #16161b;
+	padding: 10px;
+	line-height: 1.45;
+}
+
+#turn-description, #turn-status {
+	overflow-wrap: anywhere;
+}
+
+.settings-section h3 {
+	margin-top: 0;
+	color: white;
+	border-bottom: 1px solid var(--chat-background--textarea);
+	padding-bottom: 10px;
+}
+
+.form-group label {
+	display: block;
+	margin-bottom: 5px;
+    font-weight: normal;
+    
+	font-size: 17px;
+}
+
+.checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: normal;
+	margin-bottom: 0;
+}
+
+.checkbox-label:not(:last-child) {
+	margin-bottom: 8px;
+}
+
+.settings-input {
+	line-height: inherit;
+	width: 100%;
+	padding: 7px;
+	border-radius: 4px;
+	font-size: 17px;
+	transition: border-color 0.3s;
+	background-color: white;
+	border: 0;
+	color: #2a4cad;
+	font-weight: 400;
+}
+
+.settings-input:focus {
+	border-color: #2a4cad;
+	outline: none;
+}
+
+.button-row {
+	
+	gap: 10px;
+	
+}
+
+button:not(#connect-panel button) {
+	text-align: left;
+}
+
+:is(#settingsdiv, #connect-panel, .user-profile) .settings-section :is(h4, p, p label, h4 label, .settings-input, button) {
+	font-family: inherit;
+	font-style: inherit;
+	font-size: 17px;
+	line-height: 1.6;
+}
+
+:is(#settingsdiv, #connect-panel, .user-profile) .settings-section :is(p, p label) {
+	font-weight: 400;
+	line-height: 1.6;
+}
+
+.settings-section h4,
+.settings-section h4 label,
+#connect-panel .settings-section #connect-title {
+	font-weight: 700;
+}
+
+main#connect-panel > .settings-box {
+	padding-top: 8px;
+}
+
+#connect-panel #connect-title {
+	margin-top: 0;
+}
+
+
+.btn {
+	padding: 10px 15px;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: all 0.3s;
+    font-weight: normal;
+    
+}
+
+.primary-btn {
+	
+	color: #2a4cad;
+    font-weight: normal;
+    
+	display: inline-block;
+	
+	max-width: 100%;
+}
+
+#settingsdiv select.btn.primary-btn {
+	background-color: #fff !important;
+	color: #2a4cad !important;
+	width: 100%;
+	font-size: 17px;
+	font-weight: 400 !important;
+	padding: 7px;
+	border-radius: 4px;
+	border: 0;
+	font-family: inherit;
+	appearance: auto;
+	-webkit-appearance: menulist;
+}
+
+#settingsdiv select.settings-input {
+	background-color: #fff !important;
+	color: #2a4cad !important;
+	font-weight: 400 !important;
+	border: 0;
+	font-family: inherit;
+	appearance: auto;
+	-webkit-appearance: menulist;
+}
+
+#settingsdiv select.btn.primary-btn option {
+	background-color: #fff !important;
+	color: #2a4cad !important;
+	font-weight: 400 !important;
+}
+
+#settingsdiv select.settings-input option {
+	background-color: #fff !important;
+	color: #2a4cad !important;
+	font-weight: 400 !important;
+}
+
+.secondary-btn {
+	background-color: white;
+	color: #2a4cad;
+}
+
+.settings-section h4 {
+	margin-bottom: 15px;
+	color: #fff;
+	font-size: 17px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+	padding-bottom: 8px;
+}
+
+.settings-section h5 {
+	margin-top: 20px;
+	margin-bottom: 10px;
+	color: #ccc;
+	font-size: 17px;
+}
+
+.qr-placeholder {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 500px;
+	min-width: min(100%, 500px);
+	height: auto;
+	margin: 0;
+}
+
+.remote-mobile-url {
+    font-weight: normal;
+    
+}
+
+.remote-mobile-url a {
+	text-decoration: underline;
+}
+
+#close-settings {
+	margin-top: 15px;
+}

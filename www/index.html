@@ -1,76 +1,211 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US" data-input-mode="speech">
+
 <head>
-	<meta charset="UTF-8">
+	<title>Speak Leaf</title>
+	<meta property="og:image" content="https://libandreas.github.io/spell-check/favicon-7.webp">
+    <meta name="description" content="Dictate into any text field on your computer using your phone. No computer microphone needed. Phone Mic requires Windows and VB-CABLE.">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Spell Check, Read Aloud, Dictate / Speak Leaf</title>
-	<meta property="og:image" content="../social-preview.jpg">
-	<link rel="stylesheet" href="api-manager-7.css">
-	<link rel="stylesheet" href="../common/errors-handler.css">
-	<script defer src="popup-7.js"></script>
-	<script defer src="tab-7.js"></script>
-	<script defer src="../common/storage-adapter.js"></script>
+	<meta charset="UTF-8">
+	<script src="speech-input-8.js"></script>
+
+	<!-- Main scripts -->
+	<script defer src="view-8.js"></script>
+	<script defer src="peerjs-8.min.js"></script>
 	<script defer src="../common/errors-handler.js"></script>
-	<script defer src="../common/message-manager-trial.js"></script>
+	<script defer src="../service-worker-pwa-ui.js"></script>
+	<link rel="stylesheet" href="view-8.css">
+
+	<!-- Tools -->
+	<script defer src="tab-shared-8.js"></script>
+
+	<script defer src="welcome-8.js?v=phone-audio-1"></script>
+	<script defer src="channel-player-8.js"></script>
+
+	<!-- Core messages-->
+	<script defer src="sp-8.js"></script>
+
+	<!-- Settings styles -->
+	<link rel="stylesheet" href="settings-8.css">
+
+	<!-- Error Handler -->
+	<script async src="../common/functions.js"></script>
+	<link rel="stylesheet" href="../common/errors-handler.css">
+
+	<!-- Initial load extension and ui setup -->
+	<script defer src="load-8.js"></script>
+
+
+
+	<!-- Favicon -->
+	<link rel="icon" href="../favicon-7.webp" type="image/webp">
+	<link rel="icon" href="../favicon-192-7.png" type="image/png">
+	<link rel="shortcut icon" href="../favicon-192-7.png" type="image/png">
+	<link rel="apple-touch-icon" href="../favicon-192-7.png">
+
+	<!-- Speak UI-->
+	<script defer src="speak-sk-8.js?v=live-dictation-3"></script>
+
+	<!-- Not in Chrome Build Start -->
+	<link rel="manifest" href="../manifest-7.webmanifest" crossorigin="use-credentials">
+	<!-- Not in Chrome Build End -->
 </head>
-<body class="spell-settings-popup" aria-busy="true">
-	<main id="settingsdiv">
-		<div class="custom-api-box">
-			<button id="close-settings" class="close-button" type="button" aria-label="Close" title="Close">×</button>
+
+<body class="with-chat" id="chat-body">
+
+	<!-- Combined Settings box -->
+	<div id="settingsdiv">
+		<div class="settings-box">
 			<div class="historybox">
+
 				<div class="settings-section">
-					<h4 data-i18n="tools"></h4>
-					<button id="extract-page-button" class="api-input" type="button" data-i18n="extractPage"></button>
-					<button id="extract-text-button" class="api-input" type="button" data-i18n="extractDesktop"></button>
-				</div>
-				<div class="settings-section">
-					<h4 data-i18n="settings"></h4>
+					<h4>Default language</h4>
 					<div class="form-group">
-						<label for="default-language" data-i18n="defaultLanguage"></label>
-						<select id="default-language" name="default-language" class="api-input">
-							<option value="auto">Auto-detect</option>
-							<option value="bg-BG">Bulgarian</option>
+						<select id="chat-language" name="chat-language" class="settings-input" aria-describedby="chat-language-description">
+							<option value="auto">Auto-detect (browser language)</option>
+							<option value="ar-SA">Arabic</option>
+							<option value="bn-IN">Bengali</option>
+							<option value="cs-CZ">Czech</option>
 							<option value="da-DK">Danish</option>
-							<option value="en-US">English</option>
+							<option value="nl-NL">Dutch</option>
+							<option value="en-GB">English (UK)</option>
+							<option value="en-US">English (US)</option>
+							<option value="fi-FI">Finnish</option>
 							<option value="fr-FR">French</option>
 							<option value="de-DE">German</option>
 							<option value="el-GR">Greek</option>
 							<option value="he-IL">Hebrew</option>
+							<option value="hi-IN">Hindi</option>
 							<option value="hu-HU">Hungarian</option>
 							<option value="id-ID">Indonesian</option>
+							<option value="it-IT">Italian</option>
 							<option value="ja-JP">Japanese</option>
+							<option value="ko-KR">Korean</option>
+							<option value="no-NO">Norwegian</option>
+							<option value="pl-PL">Polish</option>
 							<option value="pt-BR">Portuguese (Brazil)</option>
+							<option value="pt-PT">Portuguese (Portugal)</option>
 							<option value="ro-RO">Romanian</option>
+							<option value="ru-RU">Russian</option>
 							<option value="zh-CN">Simplified Chinese</option>
+							<option value="es-MX">Spanish (Mexico)</option>
 							<option value="es-ES">Spanish (Spain)</option>
+							<option value="sv-SE">Swedish</option>
+							<option value="th-TH">Thai</option>
+							<option value="zh-TW">Traditional Chinese</option>
 							<option value="tr-TR">Turkish</option>
+							<option value="vi-VN">Vietnamese</option>
 						</select>
-						<p class="language-help"><small><em id="dictate-help"></em></small></p>
-						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> <span data-i18n="hideToolbar"></span></label>
+						<p id="chat-language-description">Choose the language for the app and for audio transcription.</p>
 					</div>
 				</div>
-				<div class="settings-section" role="radiogroup" aria-labelledby="speech-synthesis-heading">
-					<h4 id="speech-synthesis-heading" data-i18n="synthesis"></h4>
-					<p data-i18n="engineHelp"></p>
-					<div class="radio-group">
-						<label><input type="radio" name="speech-synthesis" value="browser" checked disabled> <span data-i18n="browserVoice"></span></label>
-						<label><input type="radio" name="speech-synthesis" value="lpc" disabled> LPC</label>
-					</div>
-				</div>
-				<div class="settings-section not-in-vscode">
-					<h4 data-i18n="licenseKey"></h4>
-					<p data-i18n="licenseHelp"></p>
+
+				<details class="settings-section" id="debug-settings">
+					<summary class="btn secondary-btn">Debug settings</summary>
+					<h4>ICE diagnostics</h4>
+					<pre id="ice-output" tabindex="0" aria-label="ICE diagnostics"></pre>
+					<button type="button" class="btn secondary-btn" id="copy-ice-logs">Copy logs</button>
+					<h4><label for="turn-mode">TURN server settings</label></h4>
 					<div class="form-group">
-						<!-- <label for="license-key-input">License Key:</label> -->
-						<input type="text" id="license-key-input" class="api-input" placeholder="Enter your license key">
+						<select id="turn-mode" class="settings-input" aria-describedby="turn-description turn-status">
+							<option value="auto">Automatic</option>
+							<option value="none">None</option>
+							<option value="required">Required</option>
+						</select>
+						<p id="turn-description"></p>
+						<p id="turn-status" role="status"></p>
 					</div>
-					<div class="api-info">
-						<p><small><span data-i18n="statusLabel"></span> <span id="license-key-status"></span></small></p>
+				</details>
+			</div>
+
+		</div>
+	</div>
+
+	<div id="container">
+			<div id="top-bar">
+				<button type="button" id="menud" title="Menu" aria-label="Menu" aria-controls="nav" aria-expanded="false"><img src="menu_weather-8.png" alt="" width="17" height="17"> <span class="desktop">Menu</span></button>
+				<button type="button" id="menux" title="Close menu" aria-label="Close menu" aria-controls="nav" aria-expanded="true"><span aria-hidden="true">❌</span> <span class="desktop">Menu</span></button>
+				<button type="button" id="settings-button" aria-label="Settings" title="Settings">⚙️ <span class="desktop">Settings</span></button>
+				<a href="https://libandreas.github.io/spell-check/" target="_blank" rel="noopener" id="dictate-store-link" aria-label="Share" title="Share">🔗 <span class="desktop">Share</span></a>
+			</div>
+			<div id="mobile-block" aria-hidden="true"></div>
+			<ul id="nav" aria-label="Main Menu">
+				<li class="install-app-banner">
+					<button type="button" id="install-astra-dictate" disabled>
+						<span aria-hidden="true">⬇️</span> <span class="install-app-label" aria-live="polite">Install App</span>
+						<span class="install-app-description">Install Speak Leaf on your device</span>
+					</button>
+				</li>
+				<li><a target="_blank" rel="noopener" href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd">⭐ Rate Us</a></li>
+			</ul>
+		<form class="col-3" id="chat-form" method="POST" enctype="multipart/form-data">
+			<div id="chat-input-container" class="" name="chat-input-container">
+				<div id="speech-user-input" role="group" aria-label="Speech User Input">
+					<canvas id="speech-wave" width="512" height="64" aria-hidden="true"></canvas>
+					<span class="speech-input-label">Push to Talk</span>
+					<button type="button" id="speech-input-microphone" title="Push to Talk" aria-label="Push to Talk" aria-pressed="false">
+						<img class="speech-studio-microphone" src="speech-microphone-8.svg" alt="" draggable="false">
+					</button>
+					<div class="speech-input-actions">
+						<button type="button" id="speech-input-enter" aria-label="Press Enter on the connected computer" disabled>
+							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5v8H4m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+						</button>
+						<button type="button" id="speech-input-edit" title="Type a message" aria-label="Type a message">
+							<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+								<path d="M59 38c-7-1-14-9-23-15-4-3-6-5-11-3L12 25c-5 2-4 7-4 12 0 5-3 8-2 10 2 3 7 1 9-3l7-8 12 5 23 12z" fill="#fac627" stroke="#efa000" stroke-width="1.5" />
+								<path d="M13 30c4 3 3 9 0 13M16 34l10-4" fill="none" stroke="#af680b" stroke-width="1.5" />
+								<path d="M17 46c-2 5-1 10 2 10 3 0 4-4 3-7M25 46c-1 5 2 10 5 8 3-2 1-6-1-8" fill="#efa000" stroke="none" />
+								<path d="M10 56l3-13L42 4q1-2 3-1l3 2q2 2 0 4L20 49z" fill="#78939e" stroke="none" />
+								<path d="M24 32L43 6" fill="none" stroke="#a4cbd8" stroke-width="2.2" />
+								<path d="M59 39c-7 0-12-3-17-4-7-1-13 3-17 2l-10 6c-6 4-2 9 3 8l7-3c6 0 10 5 16 6 6 2 12 0 17 1z" fill="#fac627" stroke="none" />
+								<path d="M25 37c6 1 9-2 16-1M12 48c2 4 6 4 13 0 6 0 10 6 17 7 7 2 11 0 16 1" fill="none" stroke="#b9740b" stroke-width="1.5" />
+							</svg>
+						</button>
 					</div>
-					<button type="button" class="api-input" id="activate-license" data-i18n="activate"></button>
+				</div>
+				<div id="chat-form-2">
+					<div id="chat-input">
+						<div contenteditable="true" id="user-input" name="user_message" data-placeholder="Write a message..."></div>
+					</div>
+				</div>
+
+
+				<div id="button-container">
+					<button class="send-btn" type="button" id="speech-input-show" title="Push to talk" aria-label="Push to talk">
+						<span style="white-space: nowrap">Push to talk</span>
+						🎙️
+					</button>
+
+					<button class="send-btn" type="submit" id="send-button" title="Send Message" name="send">
+						&#x1F449; <span>Send</span>
+					</button>
 				</div>
 			</div>
-		</div>
-	</main>
+
+			<div id="start-container">
+				<div class="agent-intro">
+					<div class="chat-description">
+						<img id="skia-logo" src="../favicon-7.webp" alt="">
+					</div>
+					<div class="extension-notice">
+						<div class="chat-description">
+							<p id="dictation-instructions">Pair a computer, then hold the microphone button to dictate.</p>
+							<p id="live-transcript" hidden dir="auto"></p>
+							<p id="incoming-audio-note" role="status" hidden></p>
+							<div id="phone-mic-controls" hidden>
+								<p id="phone-mic-note" role="status"></p>
+								<button type="button" class="send-btn" id="phone-mic-allow">Allow for this connection</button>
+							</div>
+							<audio id="channel-audio-player" controls hidden aria-label="Computer audio playback"></audio>
+						</div>
+					</div>
+				</div>
+			</div>
+
+		</form>
+
+	</div>
+	<script data-goatcounter="https://pa-andreas.goatcounter.com/count" src="goatcounter.js"></script>
 </body>
+
 </html>

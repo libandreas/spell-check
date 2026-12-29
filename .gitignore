@@ -44,7 +44,27 @@ screenshots/
 *.test.js
 *.spec.js
 
+# Desktop host and native packaging (kept local)
+desktop/
+third_party/
+snap/
+assets/
+go.mod
+go.sum
+assets.go
+.build-version.json
+www/computer.html
+www/computer.js
+www/computer.css
+/common/access-computer-stdio.js
+/common/computer-webrtc.js
+
 # Packages, backups and temporary files
+dist/
+.snap-status-*.json
+*.exe
+*.msix
+*.snap
 *.zip
 *.7z
 *.rar

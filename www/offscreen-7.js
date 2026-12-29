@@ -57,6 +57,7 @@ chrome.runtime.onConnect.addListener(port => {
 			if (!Recognition) return finish({ errorKey: 'speechUnavailable' });
 			recognition = new Recognition();
 			recognition.lang = message.language;
+			if (message.nativeLocal) recognition.processLocally = true;
 			recognition.continuous = true;
 			stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 			if (activeDictationPort !== port) {
@@ -68,7 +69,13 @@ chrome.runtime.onConnect.addListener(port => {
 				text = Array.from(event.results).filter(result => result.isFinal)
 					.map(result => result[0].transcript).join(' ').trim();
 			};
-			recognition.onerror = event => finish({ error: event.error });
+			recognition.onerror = event => {
+				if (message.nativeLocal && event.error === 'language-not-supported') {
+					finish({ errorKey: 'offlineSpeechUnsupported', errorValue: message.language });
+				} else {
+					finish({ error: event.error });
+				}
+			};
 			recognition.onend = () => finish(text ? { text } : { errorKey: 'speechEmpty' });
 			recognition.start(stream.getAudioTracks()[0]);
 		} catch (error) {
@@ -78,7 +85,7 @@ chrome.runtime.onConnect.addListener(port => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-	if (message.type !== 'start-ocr' || sender.url !== chrome.runtime.getURL('www/index.html')) return;
+	if (message.type !== 'start-ocr' || ![chrome.runtime.getURL('www/popup.html'), chrome.runtime.getURL('www/popup-el.html')].includes(sender.url)) return;
 	if (capturing) {
 		respond({ error: 'A capture is already in progress.' });
 		return false;

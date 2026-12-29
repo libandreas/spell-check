@@ -29,7 +29,9 @@ async function prepareDictation(sourceTabId) {
 	if (permission.error) throw new Error(permission.error);
 	if (permission.state === 'granted') return { success: true };
 
-	const setup = await chrome.tabs.create({ url: chrome.runtime.getURL('www/setup-7.html') });
+	const settings = await chrome.storage.sync.get(languageKey);
+	const setupPath = interfaceLanguage(settings[languageKey]) === 'el' ? 'www/setup-7-el.html' : 'www/setup-7.html';
+	const setup = await chrome.tabs.create({ url: chrome.runtime.getURL(setupPath) });
 	const closed = await new Promise(resolve => {
 		function finish(value) {
 			clearTimeout(timer);
@@ -73,13 +75,18 @@ const selectionActions = {
 };
 
 const languageKey = '.skia/language.txt';
+const uiCatalogs = new Map();
 
 async function getUiCatalog() {
 	const settings = await chrome.storage.sync.get(languageKey);
-	const selected = settings[languageKey];
-	const locale = !selected || selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
-	const language = /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
-	return { language, messages: await readUiCatalog(language) };
+	const language = interfaceLanguage(settings[languageKey]);
+	if (!uiCatalogs.has(language)) {
+		const response = await fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`));
+		if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+		const entries = await response.json();
+		uiCatalogs.set(language, Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.message])));
+	}
+	return { language, messages: uiCatalogs.get(language) };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -89,7 +96,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-	if (area === 'sync' && changes[languageKey]) void createContextMenus();
+	if (area === 'sync' && changes[languageKey]) void updateInterfaceLanguage();
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -192,5 +199,12 @@ function createContextMenus() {
 	});
 	return contextMenuUpdate;
 }
-chrome.runtime.onStartup.addListener(() => { void createContextMenus(); });
-chrome.runtime.onInstalled.addListener(() => { void createContextMenus(); });
+async function updateInterfaceLanguage() {
+	const settings = await chrome.storage.sync.get(languageKey);
+	await Promise.all([
+		chrome.action.setPopup({ popup: popupPath(settings[languageKey]) }),
+		createContextMenus()
+	]);
+}
+chrome.runtime.onStartup.addListener(updateInterfaceLanguage);
+chrome.runtime.onInstalled.addListener(updateInterfaceLanguage);

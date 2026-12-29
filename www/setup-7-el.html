@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="el-GR">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ενεργοποίηση υπαγόρευσης</title>
+	<link rel="icon" href="../favicon-7.png" type="image/png">
+	<link rel="stylesheet" href="api-manager-7.css">
+	<script defer src="setup-7.js"></script>
+</head>
+<body class="setup-body">
+	<main class="custom-api-box">
+		<div class="settings-section setup-container">
+			<img src="../favicon-7.png" alt="Speak Leaf" width="108" height="108">
+			<h2>Ενεργοποίηση υπαγόρευσης</h2>
+			<div class="setup-icon" aria-hidden="true">🎙️</div>
+			<p class="setup-description">Η Υπαγόρευση χρειάζεται πρόσβαση στο μικρόφωνο για να μετατρέπει την ομιλία σου σε κείμενο. Μίλησε στη γλώσσα που επέλεξες. Όταν τελειώσεις, πάτησε «Διακοπή / Εισαγωγή» για να μπει το κείμενο στο πεδίο ή Esc για ακύρωση.</p>
+			<p id="mic-permission-status" class="setup-description" aria-live="polite">
+				<span id="mic-error"></span>
+				<span data-state="prompt">Πάτησε «Δώσε άδεια» και μετά επίτρεψε την πρόσβαση στο μικρόφωνο στο παράθυρο που θα εμφανιστεί.</span>
+				<span data-state="denied" hidden>Επίτρεψε την πρόσβαση στο μικρόφωνο από τις ρυθμίσεις του Chrome και δοκίμασε ξανά την Υπαγόρευση.</span>
+				<span data-state="granted" hidden>Η Υπαγόρευση είναι έτοιμη. Επίστρεψε στο πεδίο κειμένου.</span>
+			</p>
+			<div class="button-row setup-button-row">
+				<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Δώσε άδεια 🎙️</button>
+			</div>
+		</div>
+	</main>
+</body>
+</html>

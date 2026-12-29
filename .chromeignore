@@ -24,7 +24,8 @@ dictionaries/hunspell-el/valid-words-source.json
 !www/api-manager-7.css
 !www/generic-paste.js
 !www/html-to-md-7.browser.umd.js
-!www/index.html
+!www/popup.html
+!www/popup-el.html
 !www/leipzig-machine.js
 !www/marked-7.min.js
 !www/nspell-worker.js
@@ -41,6 +42,7 @@ dictionaries/hunspell-el/valid-words-source.json
 !www/selection-shared-7.js
 !www/selection-worker-7.js
 !www/setup-7.html
+!www/setup-7-el.html
 !www/setup-7.js
 !www/settings-7.js
 !www/spell-check-engine.js

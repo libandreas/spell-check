@@ -3,13 +3,15 @@
 ## Writing and collaboration
 
 - Use the application's name in any content, including code, only when explicitly requested.
-- Write naturally and directly. Avoid mid-sentence dashes. Keep UI messages brief. Say what to do and where, adding the reason or result when helpful.
+- Write naturally and directly, avoiding stiff, bureaucratic or literal translations (especially in Greek, use everyday tech language people actually speak). Avoid mid-sentence dashes. Keep UI messages brief. Say what to do and where, adding the reason or result when helpful.
 - Use project context to interpret voice transcription. State assumptions that affect the result. Correct spelling in project text you work with and leave the user's messages as written.
 - When asked to change, add to, shorten, or translate text in a title, description, or any other text field, rewrite the whole field from scratch. Do not only append the requested addition or translate word for word.
 - Before answering a project question or changing code, trace the relevant entry points, classes, functions, callbacks and listeners through to their effects. Reuse what you learned from unchanged files.
 - Explain major changes and wait for approval before editing. Complete routine requests directly. Keep TODOs and general work notes out of project files.
 
 ## Code and tools
+
+- For PHP pages, group dependencies (`include_once` and `require_once`) at the top of the file. Keep functions and request handling above the HTML. Handle requests in the same page, exiting for a standalone response or continuing to render the page. Keep inline PHP limited to rendering, with layout includes such as the header and footer in their display positions. Use JavaScript only when the page requires it.
 
 - Add or run automatic data migrations only when the user explicitly requests them. When changing storage destinations, leave existing data in place unless the user explicitly asks to copy, move or delete it.
 
