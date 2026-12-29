@@ -30,6 +30,41 @@ let invitedComputer = null;
 let phoneAttempt = 0;
 const pairedComputers = new Set(JSON.parse(localStorage.getItem('dictate-paired-computers') || '[]'));
 if (!desktopPage && lastPartner) pairedComputers.add(lastPartner);
+const peerTargetsKey = 'dictate-peer-targets';
+const peerTargets = (() => {
+	try { return JSON.parse(localStorage.getItem(peerTargetsKey) || '{}') || {}; }
+	catch (_) { return {}; }
+})();
+function rememberPeerTarget(peerId, target) {
+	if (desktopPage || !peerId || !['desktop', 'extension'].includes(target)) return;
+	if (peerTargets[peerId] === target) return;
+	peerTargets[peerId] = target;
+	try { localStorage.setItem(peerTargetsKey, JSON.stringify(peerTargets)); } catch (_) {}
+}
+const dictationTargetSelect = document.getElementById('dictation-target');
+const dictationTargetKey = 'dictate-target-mode';
+let dictationTargetMode = localStorage.getItem(dictationTargetKey);
+if (!['both', 'desktop', 'extension'].includes(dictationTargetMode)) dictationTargetMode = 'both';
+if (dictationTargetSelect) {
+	dictationTargetSelect.value = dictationTargetMode;
+	dictationTargetSelect.addEventListener('change', () => {
+		dictationTargetMode = ['both', 'desktop', 'extension'].includes(dictationTargetSelect.value) ? dictationTargetSelect.value : 'both';
+		try { localStorage.setItem(dictationTargetKey, dictationTargetMode); } catch (_) {}
+		if (activeConnection && !matchesTargetMode(activeConnection.peer)) {
+			selectConnection(null);
+		} else {
+			triedComputers.clear();
+			reconnectLastPartner();
+		}
+	});
+}
+function matchesTargetMode(peerId) {
+	if (desktopPage || dictationTargetMode === 'both') return true;
+	const known = peerTargets[peerId];
+	if (dictationTargetMode === 'desktop') return known !== 'extension';
+	if (dictationTargetMode === 'extension') return known !== 'desktop';
+	return true;
+}
 const availableComputers = new Map();
 const triedComputers = new Set();
 let claimStarted = performance.now();
@@ -313,6 +348,7 @@ function acceptComputerClaim(claim) {
 			return;
 		}
 		if (packet?.type !== 'computer-open' || !Number.isFinite(packet.age) || packet.age < 0) return;
+		rememberPeerTarget(claim.peer, 'desktop');
 		const previous = availableComputers.get(claim.peer);
 		if (previous?.claim !== claim) availableComputers.set(claim.peer, { claim, opened: performance.now() - packet.age });
 		if (previous && previous.claim !== claim) previous.claim.close();
@@ -365,11 +401,16 @@ function reconnectLastPartner() {
 	if (desktopPage || !ownsWindow() || !computerPeer?.open || new URL(location.href).searchParams.has('pd')) return;
 	if (pendingInvitation) return;
 	const announced = [...availableComputers.values()].sort((a, b) => b.opened - a.opened);
-	const candidates = new Set(announced.map(entry => entry.claim.peer));
+	const candidates = new Set();
+	for (const entry of announced) {
+		if (matchesTargetMode(entry.claim.peer)) candidates.add(entry.claim.peer);
+	}
 	if (!activeConnection) {
-		if (lastPartner) candidates.add(lastPartner);
-		for (const saved of pairedComputers) candidates.add(saved);
-		if (invitedComputer) candidates.add(invitedComputer);
+		if (lastPartner && matchesTargetMode(lastPartner)) candidates.add(lastPartner);
+		for (const saved of pairedComputers) {
+			if (matchesTargetMode(saved)) candidates.add(saved);
+		}
+		if (invitedComputer && matchesTargetMode(invitedComputer)) candidates.add(invitedComputer);
 	}
 	const id = [...candidates].find(peer => !triedComputers.has(peer));
 	if (!id) {
@@ -554,6 +595,7 @@ const typingMessages = new Map([
 	['portal-paste', 'The computer couldn’t confirm the paste. Check the text field and open Debug logs for details.'],
 	['missing-xdotool', 'Please install xdotool on your computer to enable automatic text entry.'],
 	['missing-powershell', 'This computer can’t find Windows PowerShell. Restore it to enable automatic text entry.'],
+	['no-editable-field', 'Click inside a text field in your browser before dictating.'],
 	['typing-failed', 'The computer received your text but couldn’t type it. Open Debug logs on the computer for details.']
 ]);
 const enterButton = document.getElementById('speech-input-enter');
@@ -945,7 +987,7 @@ function acceptPhone(connection, outgoing = false) {
 		}
 		finishAttempt(true);
 		selectConnection(connection);
-		connection.send({ type: 'connected', liveDictation: true, appendDictation: true, resumeProbe: true });
+		connection.send({ type: 'connected', target: 'desktop', liveDictation: true, appendDictation: true, resumeProbe: true });
 		restoreWindowsAudio(connection);
 		console.info(`[Pairing] Queued connected packet peer=${connection.peer} connection=${connection.connectionId}`);
 		if (!automatic) {
@@ -1072,6 +1114,7 @@ async function connectComputer(id, automatic, incoming = null) {
 				return;
 			}
 			if (packet?.type !== 'connected') return;
+			if (packet.target) rememberPeerTarget(connection.peer, packet.target);
 			connection.liveDictation = packet.liveDictation === true;
 			connection.appendDictation = packet.appendDictation === true;
 			connection.resumeProbe = packet.resumeProbe === true;

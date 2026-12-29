@@ -15,7 +15,9 @@ const phoneHost = {
 	error: '',
 	heartbeat: null,
 	activeRequest: null,
-	pendingStream: null
+	pendingStream: null,
+	seenDictationIds: new Set(),
+	dictationQueue: Promise.resolve()
 };
 
 function setMicSource(source) {
@@ -170,7 +172,7 @@ function ensurePhonePeer() {
 				phoneHost.allowed = false;
 				phoneHost.error = '';
 				if (connection.metadata?.reconnect !== true) setMicSource('phone');
-				connection.send({ type: 'connected', liveDictation: true, appendDictation: true, resumeProbe: true });
+				connection.send({ type: 'connected', target: 'extension', liveDictation: true, appendDictation: true, resumeProbe: true });
 				sendPhoneMicHeartbeat();
 				clearInterval(phoneHost.heartbeat);
 				phoneHost.heartbeat = setInterval(sendPhoneMicHeartbeat, 2000);
@@ -191,6 +193,56 @@ function ensurePhonePeer() {
 						pending.reject(new Error(phoneHost.error || 'Phone microphone permission was revoked.'));
 					}
 					broadcastPhoneMicStatus();
+					return;
+				}
+				if (packet?.type === 'dictation' && typeof packet.id === 'string' &&
+					(packet.action === 'enter' ||
+					((packet.action === undefined || packet.action === 'append') && typeof packet.text === 'string' && packet.text.trim()))) {
+					if (phoneHost.seenDictationIds.has(packet.id)) {
+						if (connection.open) connection.send({ type: 'dictation-result', id: packet.id, result: 'received' });
+						return;
+					}
+					phoneHost.seenDictationIds.add(packet.id);
+					if (phoneHost.seenDictationIds.size > 500) {
+						phoneHost.seenDictationIds.delete(phoneHost.seenDictationIds.values().next().value);
+					}
+					phoneHost.dictationQueue = phoneHost.dictationQueue.then(async () => {
+						if (connection !== phoneHost.connection || !connection.open) return;
+						try {
+							const response = await chrome.runtime.sendMessage({
+								type: 'insert-phone-dictation',
+								target: 'service-worker',
+								text: packet.text || '',
+								action: packet.action || null
+							});
+							if (connection !== phoneHost.connection || !connection.open) return;
+							if (response?.trialExpired) {
+								connection.send({ type: 'trial-expired' });
+								connection.send({ type: 'dictation-result', id: packet.id, result: 'trial' });
+							} else if (response?.success) {
+								connection.send({ type: 'dictation-result', id: packet.id, result: 'received' });
+							} else {
+								connection.send({
+									type: 'dictation-result',
+									id: packet.id,
+									result: 'failed',
+									reason: response?.reason || 'typing-failed',
+									unconfirmed: packet.confirmDelivery !== true
+								});
+							}
+						} catch (error) {
+							console.error(`[Phone Dictation] delivery-failed | ${error.message}`);
+							if (connection === phoneHost.connection && connection.open) {
+								connection.send({
+									type: 'dictation-result',
+									id: packet.id,
+									result: 'failed',
+									reason: 'typing-failed',
+									unconfirmed: packet.confirmDelivery !== true
+								});
+							}
+						}
+					});
 				}
 			});
 			connection.on('close', () => clearPhoneConnection(connection));

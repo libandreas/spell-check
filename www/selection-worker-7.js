@@ -74,6 +74,18 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 			.then(respond, error => respond({ error: error.message }));
 		return true;
 	}
+	if (message.type === 'insert-phone-dictation' && message.target === 'service-worker' && !sender.tab) {
+		(async () => {
+			const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+			if (!tab?.id) return { success: false, reason: 'no-editable-field', error: 'No active tab.' };
+			return chrome.tabs.sendMessage(tab.id, {
+				type: 'SPEAKLEAF_PHONE_DICTATION',
+				text: message.text || '',
+				action: message.action || null
+			}, { frameId: 0 });
+		})().then(respond, error => respond({ success: false, reason: 'no-editable-field', error: error.message }));
+		return true;
+	}
 	if (message.type !== 'prepare-ocr') return false;
 	ensureToolsDocument().then(() => respond({ success: true }), error => respond({ error: error.message }));
 	return true;

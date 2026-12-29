@@ -1207,6 +1207,45 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 
 
 	chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+		if (message.type === 'SPEAKLEAF_PHONE_DICTATION') {
+			if (window !== window.top) return false;
+			(async () => {
+				if (!await checkUserTrial()) return { success: false, trialExpired: true };
+				const targetSelection = storedSelectionInfo?.type === 'remote-iframe' ? storedSelectionInfo : null;
+				if (message.action === 'enter') {
+					const activeEl = typeof getDeepActiveElement === 'function' ? getDeepActiveElement(document) : document.activeElement;
+					if (activeEl && activeEl !== document.body && activeEl !== document.documentElement) {
+						const opts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+						const notCancelled = activeEl.dispatchEvent(new KeyboardEvent('keydown', opts));
+						activeEl.dispatchEvent(new KeyboardEvent('keypress', opts));
+						activeEl.dispatchEvent(new KeyboardEvent('keyup', opts));
+						if (notCancelled) {
+							if (activeEl.tagName === 'INPUT' && activeEl.form) {
+								activeEl.form.requestSubmit();
+								return { success: true };
+							}
+							const nlResult = await replaceCurrentSelectionFromFloatingToolbar('\n', null, targetSelection, {
+								useCapturedSelection: false, preserveExactText: true, expectedText: '',
+								allowCaretFocusRecovery: true, verifyInsertion: false, highlightInsertedText: false
+							});
+							return nlResult.success ? { success: true } : { success: false, reason: 'no-editable-field', error: nlResult.message };
+						}
+						return { success: true };
+					}
+					return { success: false, reason: 'no-editable-field', error: 'No editable target available' };
+				}
+				const result = await replaceCurrentSelectionFromFloatingToolbar(message.text || '', null, targetSelection, {
+					useCapturedSelection: false, preserveExactText: true, expectedText: '',
+					allowCaretFocusRecovery: true, verifyInsertion: true, highlightInsertedText: false
+				});
+				if (!result.success) {
+					const noTarget = /no editable|no target|no selection/i.test(result.message || '');
+					return { success: false, reason: noTarget ? 'no-editable-field' : 'typing-failed', error: result.message };
+				}
+				return { success: true };
+			})().then(sendResponse, error => sendResponse({ success: false, reason: 'typing-failed', error: error.message }));
+			return true;
+		}
 		if (message.type !== 'SPEAKLEAF_CONTEXT_ACTION' || !['spell-check', 'translate', 'listen', 'translated-listen', 'stop-listening'].includes(message.action)) return false;
 		contextMenuSelection.then(async selection => {
 			const classes = {

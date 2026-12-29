@@ -19,7 +19,7 @@
 	<!-- Tools -->
 	<script defer src="tab-shared-8.js"></script>
 
-	<script defer src="welcome-8.js?v=phone-audio-2"></script>
+	<script defer src="welcome-8.js?v=phone-audio-4"></script>
 	<script defer src="channel-player-8.js"></script>
 
 	<!-- Core messages-->
@@ -97,6 +97,18 @@
 							<option value="vi-VN">Vietnamese</option>
 						</select>
 						<p id="chat-language-description">Choose the language for the app and for audio transcription.</p>
+					</div>
+				</div>
+
+				<div class="settings-section">
+					<h4>Dictation target</h4>
+					<div class="form-group">
+						<select id="dictation-target" name="dictation-target" class="settings-input" aria-describedby="dictation-target-description">
+							<option value="both">Desktop app (fallback to browser extension)</option>
+							<option value="desktop">Desktop app only</option>
+							<option value="extension">Browser extension only</option>
+						</select>
+						<p id="dictation-target-description">Choose where Push to Talk sends your text. By default, the desktop app takes priority when open.</p>
 					</div>
 				</div>
 
