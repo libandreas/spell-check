@@ -65,9 +65,14 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		return true;
 	}
 	if (message.type === 'disconnect-phone-mic') {
+		chrome.storage.local.remove(PHONE_PAIRED_STORAGE_KEY).catch(() => {});
 		ensureToolsDocument().then(() => chrome.runtime.sendMessage({ type: 'phone-mic-disconnect', target: 'offscreen' }))
 			.then(respond, error => respond({ error: error.message }));
 		return true;
+	}
+	if (message.type === 'phone-mic-status' && !sender.tab) {
+		if (message.connected) chrome.storage.local.set({ [PHONE_PAIRED_STORAGE_KEY]: true }).catch(() => {});
+		return false;
 	}
 	if (message.type === 'set-mic-source') {
 		ensureToolsDocument().then(() => chrome.runtime.sendMessage({ type: 'set-mic-source', source: message.source, target: 'offscreen' }))
@@ -235,5 +240,22 @@ async function updateInterfaceLanguage() {
 		createContextMenus()
 	]);
 }
-chrome.runtime.onStartup.addListener(updateInterfaceLanguage);
-chrome.runtime.onInstalled.addListener(updateInterfaceLanguage);
+const PHONE_PAIRED_STORAGE_KEY = 'speak-leaf:phone-paired';
+async function restorePhonePeerIfPaired() {
+	try {
+		const data = await chrome.storage.local.get(PHONE_PAIRED_STORAGE_KEY);
+		if (!data[PHONE_PAIRED_STORAGE_KEY]) return;
+		await ensureToolsDocument();
+		await chrome.runtime.sendMessage({ type: 'phone-mic-init', target: 'offscreen' });
+	} catch (error) {
+		console.warn(`[Phone Mic] Auto-restore failed: ${error.message}`);
+	}
+}
+chrome.runtime.onStartup.addListener(() => {
+	void updateInterfaceLanguage();
+	void restorePhonePeerIfPaired();
+});
+chrome.runtime.onInstalled.addListener(() => {
+	void updateInterfaceLanguage();
+	void restorePhonePeerIfPaired();
+});

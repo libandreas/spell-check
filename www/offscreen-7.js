@@ -404,8 +404,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		return true;
 	}
 	if (message.type === 'phone-mic-disconnect') {
-		clearPhoneConnection();
 		setMicSource('local');
+		clearPhoneConnection();
 		respond(phoneMicStatusPayload());
 		return false;
 	}

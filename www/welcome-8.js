@@ -754,6 +754,7 @@ if (!desktopPage) {
 	});
 
 	handleMicRequest = (connection, packet) => {
+		rememberPeerTarget(connection.peer, 'extension');
 		if (!controls || !packet.enabled) { stopPhoneMic(); return; }
 		const isNewSession = !phoneMic || phoneMic.connection !== connection || phoneMic.id !== packet.id;
 		if (isNewSession) {
@@ -1115,6 +1116,10 @@ async function connectComputer(id, automatic, incoming = null) {
 			}
 			if (packet?.type !== 'connected') return;
 			if (packet.target) rememberPeerTarget(connection.peer, packet.target);
+			if (automatic && !matchesTargetMode(connection.peer)) {
+				fail('Connected peer does not match selected dictation target.');
+				return;
+			}
 			connection.liveDictation = packet.liveDictation === true;
 			connection.appendDictation = packet.appendDictation === true;
 			connection.resumeProbe = packet.resumeProbe === true;
