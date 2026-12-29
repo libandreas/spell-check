@@ -26,30 +26,19 @@ chrome.runtime.onConnect.addListener(port => {
 	if (port.name !== 'selection-ocr' || port.sender?.id !== chrome.runtime.id) return;
 	const controller = new AbortController();
 	port.onDisconnect.addListener(() => controller.abort());
-	async function extract({ imageData, locale }) {
+	async function extract({ imageData, locale, width, height }) {
 		port.onMessage.removeListener(extract);
 		const signal = controller.signal;
 		try {
 			if (!imageData?.startsWith('data:image/png;base64,')) throw new Error('Expected a PNG selection.');
-			const text = await ocrImageDirectViaTesseract(imageData, {
-				locale, signal,
+			const { text, words } = await ocrImageDirectViaTesseract(imageData, {
+				locale, signal, width, height,
 				onProgress: progress => {
 					if (!signal.aborted) port.postMessage({ progress });
 				}
 			});
 			signal.throwIfAborted();
-			if (text) {
-				const field = document.createElement('textarea');
-				field.value = text;
-				document.body.appendChild(field);
-				try {
-					field.select();
-					if (!document.execCommand('copy')) throw new Error('Could not copy the recognised text.');
-				} finally {
-					field.remove();
-				}
-			}
-			port.postMessage({ copied: Boolean(text), text });
+			port.postMessage({ text, words });
 		} catch (error) {
 			if (!signal.aborted) port.postMessage({ error: error.message });
 		}
@@ -102,10 +91,34 @@ async function ocrImageDirectViaTesseract(imageUrl, options = {}) {
 			}).then(async instance => {
 				if (signal.aborted || !timer) return instance.terminate();
 				worker = instance;
-				return worker.recognize(normalizedImageUrl, {}, { text: true });
+				return worker.recognize(normalizedImageUrl, { rotateAuto: false }, {
+					text: true, blocks: true, hocr: false, tsv: false, box: false, unlv: false, osd: false, pdf: false
+				});
 			}).then(resolve, reject);
 		});
-		return String(result?.data?.text || '').replace(/\r\n?/g, '\n').normalize('NFC').trim();
+		const text = String(result?.data?.text || '').replace(/\r\n?/g, '\n').normalize('NFC').trim();
+		const imageWidth = Math.max(1, Number(options.width) || 1);
+		const imageHeight = Math.max(1, Number(options.height) || 1);
+		const words = [];
+		for (const block of result?.data?.blocks || []) {
+			for (const paragraph of block.paragraphs || []) {
+				for (const line of paragraph.lines || []) {
+					const lineWords = (line.words || []).filter(word => String(word.text || '').trim());
+					for (const [index, word] of lineWords.entries()) {
+						const { x0, y0, x1, y1 } = word.bbox;
+						words.push({
+							text: String(word.text).normalize('NFC').trim(),
+							x: x0 / imageWidth,
+							y: y0 / imageHeight,
+							width: Math.max(1, x1 - x0) / imageWidth,
+							height: Math.max(1, y1 - y0) / imageHeight,
+							lineEnd: index === lineWords.length - 1
+						});
+					}
+				}
+			}
+		}
+		return { text, words };
 	} catch (error) {
 		if (options.signal.aborted) throw error;
 		const details = [

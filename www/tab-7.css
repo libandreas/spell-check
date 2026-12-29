@@ -34,3 +34,32 @@
 	pointer-events: none !important;
 	user-select: none !important;
 }
+
+.speakleaf-ocr-overlay {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 2147483640;
+	pointer-events: none;
+	overflow: visible;
+	box-sizing: border-box;
+	outline: 1px dashed rgba(59, 130, 246, 0.55);
+}
+
+.speakleaf-ocr-overlay span {
+	position: absolute;
+	color: transparent;
+	white-space: pre;
+	line-height: 1;
+	font-family: sans-serif;
+	transform-origin: 0 0;
+	cursor: text;
+	pointer-events: auto;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.speakleaf-ocr-overlay span::selection {
+	background: rgba(53, 132, 228, 0.45);
+	color: transparent;
+}

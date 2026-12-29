@@ -66,6 +66,8 @@
 	"ocrResultTitle": { "message": "Extracted text" },
 	"ocrCopied": { "message": "Text copied to clipboard." },
 	"ocrPageChanged": { "message": "The page changed. Select the area again." },
+	"ocrRestrictedPage": { "message": "This browser page does not allow page capture. Use “Extract text from desktop” instead." },
+	"ocrReloadPage": { "message": "Refresh this page (F5) and try again." },
 	"trialEnded": { "message": "The free trial period has ended." },
 	"clearSelectionFailed": { "message": "Could not clear the selection in the embedded page." },
 	"ocrOriginal": { "message": "Original" },

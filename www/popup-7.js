@@ -177,11 +177,24 @@ async function showCaptureError(detail) {
 
 async function capturePage(windowId) {
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
-	if (!tab) throw new Error((await getUiCatalog()).messages.noTab);
-	const target = await chrome.tabs.sendMessage(tab.id, { type: 'prepare-page-selection' }, { frameId: 0 });
+	const { messages } = await getUiCatalog();
+	if (!tab) throw new Error(messages.noTab);
+	const url = tab.url || '';
+	const restricted = !url || !/^https?:|^file:/i.test(url)
+		|| /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)/i.test(url);
+	if (restricted) throw new Error(messages.ocrRestrictedPage);
+	let target;
+	try {
+		target = await chrome.tabs.sendMessage(tab.id, { type: 'prepare-page-selection' }, { frameId: 0 });
+	} catch (error) {
+		if (/Receiving end does not exist/i.test(error?.message || '')) {
+			throw new Error(messages.ocrReloadPage);
+		}
+		throw error;
+	}
 	const imageData = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
 	const [current] = await chrome.tabs.query({ active: true, windowId });
-	if (current?.id !== tab.id) throw new Error((await getUiCatalog()).messages.tabChanged);
+	if (current?.id !== tab.id) throw new Error(messages.tabChanged);
 	const result = await chrome.tabs.sendMessage(tab.id, {
 		type: 'select-page-area', imageData, token: target.token
 	}, { frameId: 0 });
