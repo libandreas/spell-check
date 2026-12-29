@@ -41,13 +41,36 @@ function updateActionLabels() {
 	DICTATE_DEFAULT_LABEL = '🎙️ ' + uiMessage('dictate');
 }
 
+const isSettingsPopup = location.href === chrome.runtime.getURL('www/index.html');
+let popupLanguagePreference = 'auto';
+
+async function loadPopupCatalog() {
+	const cached = localStorage.getItem('popup-ui-language');
+	const preferred = cached === 'el' || cached === 'en' ? cached : uiLanguage;
+	const [settings, catalog] = await Promise.all([
+		chrome.storage.sync.get(DEFAULT_LANGUAGE_STORAGE_KEY),
+		readUiCatalog(preferred)
+	]);
+	const selected = settings[DEFAULT_LANGUAGE_STORAGE_KEY] || 'auto';
+	const locale = selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
+	const language = /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
+	const messages = language === preferred ? catalog : await readUiCatalog(language);
+	return { language, messages, selected };
+}
+
 async function loadUiLanguage() {
 	const request = ++uiRequest;
-	const catalog = await chrome.runtime.sendMessage({ type: 'get-ui-catalog' });
+	const catalog = isSettingsPopup
+		? await loadPopupCatalog()
+		: await chrome.runtime.sendMessage({ type: 'get-ui-catalog' });
 	if (request !== uiRequest) return;
 	if (catalog.error) throw new Error(catalog.error);
 	uiLanguage = MSG_MANAGER_UI_LANGUAGE = catalog.language;
 	uiMessages = catalog.messages;
+	if (isSettingsPopup) {
+		popupLanguagePreference = catalog.selected;
+		localStorage.setItem('popup-ui-language', uiLanguage);
+	}
 	if (location.protocol === 'chrome-extension:') document.documentElement.lang = uiLanguage === 'el' ? 'el-GR' : 'en';
 	updateActionLabels();
 	uiLanguageEvents.dispatchEvent(new Event('change'));

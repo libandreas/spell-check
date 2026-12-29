@@ -1,5 +1,17 @@
 'use strict';
 
+const uiCatalogs = new Map();
+
+async function readUiCatalog(language) {
+	if (!uiCatalogs.has(language)) {
+		const response = await fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`));
+		if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+		const entries = await response.json();
+		uiCatalogs.set(language, Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.message])));
+	}
+	return uiCatalogs.get(language);
+}
+
 async function initializeSpeechSynthesisSetting() {
 	const radios = document.querySelectorAll('input[name="speech-synthesis"]');
 	if (!radios.length) return;
@@ -36,21 +48,11 @@ async function initializeSpeechSynthesisSetting() {
 	}
 }
 
-async function initializeDefaultLanguageSetting() {
+function initializeDefaultLanguageSetting() {
 	const languageSelect = document.getElementById('default-language');
 	if (!languageSelect) {
 		return;
 	}
-	try {
-		const storedLanguage = String(await getStorageData(DEFAULT_LANGUAGE_STORAGE_KEY) || '').trim();
-		const selectedLanguage = Array.from(languageSelect.options).some((option) => option.value === storedLanguage)
-			? storedLanguage
-			: 'auto';
-		languageSelect.value = selectedLanguage;
-	} catch (error) {
-		console.error(`[View] Failed to load default language: ${error?.message || error}`);
-	}
-
 	languageSelect.addEventListener('change', () => {
 		saveDefaultLanguagePreference().catch(err => console.error(`[View] Failed to save default language preference: ${err?.message || err}`));
 	});
@@ -113,7 +115,10 @@ if (typeof document === 'undefined') {
 		document.getElementById('dictate-help').textContent = uiMessage('dictateHelp');
 		const browserLanguage = navigator.language.replace(/_/g, '-');
 		const names = new Intl.DisplayNames([uiLanguage], { type: 'language' });
-		for (const option of document.getElementById('default-language').options) {
+		const languageSelect = document.getElementById('default-language');
+		languageSelect.value = popupLanguagePreference;
+		if (languageSelect.selectedIndex < 0) languageSelect.value = 'auto';
+		for (const option of languageSelect.options) {
 			if (option.value === 'auto') {
 				option.textContent = uiMessage('automatic', `${names.of(browserLanguage.split('-')[0])}, ${browserLanguage}`);
 			} else {
@@ -124,7 +129,11 @@ if (typeof document === 'undefined') {
 	}
 	document.addEventListener('DOMContentLoaded', async () => {
 		await uiLanguageReady;
-		renderPopupLanguage();
+		try {
+			renderPopupLanguage();
+		} finally {
+			document.body.setAttribute('aria-busy', 'false');
+		}
 		uiLanguageEvents.addEventListener('change', renderPopupLanguage);
 		initializeDefaultLanguageSetting();
 		void initializeSpeechSynthesisSetting();

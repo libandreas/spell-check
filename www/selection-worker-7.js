@@ -73,20 +73,13 @@ const selectionActions = {
 };
 
 const languageKey = '.skia/language.txt';
-const uiCatalogs = new Map();
 
 async function getUiCatalog() {
 	const settings = await chrome.storage.sync.get(languageKey);
 	const selected = settings[languageKey];
 	const locale = !selected || selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
 	const language = /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
-	if (!uiCatalogs.has(language)) {
-		const response = await fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`));
-		if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-		const entries = await response.json();
-		uiCatalogs.set(language, Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.message])));
-	}
-	return { language, messages: uiCatalogs.get(language) };
+	return { language, messages: await readUiCatalog(language) };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
