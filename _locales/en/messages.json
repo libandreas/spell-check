@@ -72,7 +72,7 @@
 	"dictateWait": { "message": "Please wait…" },
 	"dictateStop": { "message": "Stop / Accept" },
 	"dictateProgress": { "message": "Transcribing…" },
-	"dictateHelp": { "message": "Choose a language for dictation, text recognition (OCR), translation and reading translations aloud. The interface appears in Greek when you choose Greek and in English for other languages. Auto-detect follows your browser’s language." },
+	"dictateHelp": { "message": "Sets the main language for the app." },
 	"dictateSetup": { "message": "Enable Dictate" },
 	"dictateDescription": { "message": "Allow microphone access to use Dictate. Speak naturally in your selected language to turn speech into text. Click Stop / Accept to insert the text or press Escape to cancel." },
 	"dictateGrant": { "message": "Grant permission" },
