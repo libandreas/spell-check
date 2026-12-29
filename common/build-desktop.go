@@ -368,7 +368,8 @@ func buildMSIX(work, version, arch string) error {
 	if err := archive.Close(); err != nil {
 		return err
 	}
-	return publishPackage(out, app.ID, msixVersion, arch+".msix")
+	pkgName := strings.TrimSuffix(app.Executable, filepath.Ext(app.Executable))
+	return publishPackage(out, pkgName, msixVersion, arch+".msix")
 }
 
 // Each MSIX block hashes 64 KiB of uncompressed data. Flush between blocks
@@ -754,7 +755,11 @@ func buildSnap(work, version string) error {
 		return err
 	}
 	defer out.Close()
-	return publishPackage(out, name, version, "amd64.snap")
+	pkgName := strings.ToLower(strings.Join(strings.Fields(source.Title), "-"))
+	if pkgName == "" {
+		pkgName = name
+	}
+	return publishPackage(out, pkgName, version, "amd64.snap")
 }
 
 func publishPackage(out *os.File, name, version, suffix string) error {
