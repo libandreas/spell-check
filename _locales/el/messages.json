@@ -3,7 +3,7 @@
 	"translationEmpty": {"message":"Η μετάφραση δεν επέστρεψε κείμενο."},
 	"screenshot": {"message":"Στιγμιότυπο οθόνης"},
 	"captureMissing": {"message":"Το στιγμιότυπο οθόνης δεν είναι διαθέσιμο. Δοκίμασε ξανά."},
-	"originalWindow": {"message":"Άνοιξε την αναγνώριση κειμένου στο αρχικό παράθυρο του Chrome."},
+	"originalWindow": {"message":"Άνοιξε την αναγνώριση κειμένου στο αρχικό παράθυρο του browser."},
 	"clipboardUnavailable": {"message":"Το πρόχειρο δεν είναι διαθέσιμο σε αυτή τη σελίδα."},
 	"ocrDisconnected": {"message":"Διακόπηκε η σύνδεση με την αναγνώριση κειμένου."},
 	"close": {"message":"Κλείσιμο"},

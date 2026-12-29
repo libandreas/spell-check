@@ -565,8 +565,9 @@ enterButton?.addEventListener('click', async () => {
 	}
 });
 
-// Consent is scoped to the current data connection. Never send audio to a new peer on reconnect.
 let phoneMic = null;
+let phoneMicGranted = false;
+let requestPhoneMicPermission = async () => false;
 let handleMicRequest;
 function stopPhoneMic() {
 	const state = phoneMic;
@@ -575,6 +576,8 @@ function stopPhoneMic() {
 	clearTimeout(state.timer);
 	state.stream?.getTracks().forEach(track => track.stop());
 	state.call?.close();
+	const allow = document.getElementById('phone-mic-allow');
+	if (allow) allow.disabled = false;
 	document.getElementById('phone-mic-controls').hidden = true;
 }
 
@@ -583,6 +586,31 @@ if (!desktopPage) {
 	const note = document.getElementById('phone-mic-note');
 	const allow = document.getElementById('phone-mic-allow');
 	const dictation = document.getElementById('speech-input-microphone');
+
+	requestPhoneMicPermission = async () => {
+		if (!navigator.mediaDevices?.getUserMedia) {
+			phoneMicGranted = false;
+			return new Error('Microphone access requires a secure browser connection.');
+		}
+		try {
+			const status = await navigator.permissions?.query({ name: 'microphone' });
+			if (status?.state === 'granted') {
+				phoneMicGranted = true;
+				return true;
+			}
+		} catch (_) {}
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+			});
+			stream.getTracks().forEach(track => track.stop());
+			phoneMicGranted = true;
+			return true;
+		} catch (error) {
+			phoneMicGranted = false;
+			return error;
+		}
+	};
 
 	function releaseStream(state) {
 		state.request = null;
@@ -595,10 +623,23 @@ if (!desktopPage) {
 
 	function showPermission(state, detail = '') {
 		state.allowed = false;
+		state.preparing = false;
 		releaseStream(state);
 		note.textContent = detail || 'Let your browser use this phone as a microphone for Dictate? Keep this page open.';
 		allow.textContent = 'Allow for this connection';
+		allow.disabled = false;
 		controls.hidden = false;
+	}
+
+	function enablePhoneMic(state) {
+		state.allowed = true;
+		state.preparing = false;
+		allow.textContent = 'Stop microphone sharing';
+		allow.disabled = false;
+		note.textContent = state.wanted ? 'Starting microphone…' : 'Microphone ready. Waiting for dictation.';
+		controls.hidden = false;
+		void sendPhoneMic(state);
+		if (state.connection.open) state.connection.send({ type: 'mobile-mic-permission', id: state.id, allowed: true });
 	}
 
 	async function sendPhoneMic(state) {
@@ -614,6 +655,7 @@ if (!desktopPage) {
 				stream.getTracks().forEach(track => track.stop());
 				return;
 			}
+			phoneMicGranted = true;
 			state.stream = stream;
 			const call = computerPeer.call(state.connection.peer, stream, {
 				metadata: { purpose: 'mobile-mic', connectionId: state.connection.connectionId, request }
@@ -638,17 +680,27 @@ if (!desktopPage) {
 		}
 	}
 
-	allow?.addEventListener('click', () => {
+	allow?.addEventListener('click', async () => {
 		const state = phoneMic;
-		if (!state?.connection.open) return;
-		if (state.allowed) showPermission(state, 'Microphone sharing stopped.');
-		else {
-			state.allowed = true;
-			allow.textContent = 'Stop microphone sharing';
-			note.textContent = 'Microphone ready. Waiting for dictation.';
-			void sendPhoneMic(state);
+		if (!state?.connection.open || state.preparing) return;
+		if (state.allowed) {
+			showPermission(state, 'Microphone sharing stopped.');
+			state.connection.send({ type: 'mobile-mic-permission', id: state.id, allowed: false });
+			return;
 		}
-		state.connection.send({ type: 'mobile-mic-permission', id: state.id, allowed: state.allowed });
+		state.preparing = true;
+		allow.disabled = true;
+		note.textContent = 'Requesting microphone permission…';
+		const result = await requestPhoneMicPermission();
+		if (phoneMic !== state || !state.connection.open) return;
+		if (result === true) {
+			enablePhoneMic(state);
+		} else {
+			const detail = [result?.name, result?.code, result?.message].filter(Boolean).join(' ');
+			showPermission(state, detail);
+			if (detail) trigger_error(detail);
+			state.connection.send({ type: 'mobile-mic-permission', id: state.id, allowed: false, error: detail || undefined });
+		}
 	});
 
 	window.addEventListener('pagehide', stopPhoneMic);
@@ -661,10 +713,10 @@ if (!desktopPage) {
 
 	handleMicRequest = (connection, packet) => {
 		if (!controls || !packet.enabled) { stopPhoneMic(); return; }
-		if (!phoneMic || phoneMic.connection !== connection || phoneMic.id !== packet.id) {
+		const isNewSession = !phoneMic || phoneMic.connection !== connection || phoneMic.id !== packet.id;
+		if (isNewSession) {
 			stopPhoneMic();
-			phoneMic = { connection, id: packet.id };
-			showPermission(phoneMic);
+			phoneMic = { connection, id: packet.id, allowed: false, preparing: false };
 		}
 		const state = phoneMic;
 		clearTimeout(state.timer);
@@ -672,10 +724,31 @@ if (!desktopPage) {
 		if (state.wanted !== packet.request) {
 			releaseStream(state);
 			state.wanted = packet.request;
-			if (state.allowed) note.textContent = 'Microphone ready. Waiting for an app to record.';
+			if (state.allowed) note.textContent = 'Microphone ready. Waiting for dictation.';
+		}
+		if (isNewSession) {
+			if (phoneMicGranted) {
+				enablePhoneMic(state);
+				return;
+			}
+			state.preparing = true;
+			allow.disabled = true;
+			allow.textContent = 'Allow for this connection';
+			note.textContent = 'Checking microphone permission…';
+			controls.hidden = false;
+			void requestPhoneMicPermission().then(result => {
+				if (phoneMic !== state || !state.connection.open) return;
+				if (result === true) {
+					enablePhoneMic(state);
+				} else {
+					showPermission(state);
+					state.connection.send({ type: 'mobile-mic-permission', allowed: false, id: state.id });
+				}
+			});
+			return;
 		}
 		if (state.allowed) void sendPhoneMic(state);
-		connection.send({ type: 'mobile-mic-permission', allowed: state.allowed, id: state.id });
+		if (!state.preparing) connection.send({ type: 'mobile-mic-permission', allowed: state.allowed, id: state.id });
 	};
 }
 
@@ -1211,6 +1284,9 @@ loadLocalPeerId().then(async id => {
 				reconnectLastPartner();
 				return;
 			}
+			document.getElementById('dictation-instructions').textContent = 'Allow microphone access to pair with your computer…';
+			await requestPhoneMicPermission();
+			if (!ownsWindow()) return;
 			try {
 				await joinInvitation(url);
 			} catch (error) {
