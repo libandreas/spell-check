@@ -35,7 +35,6 @@ dictionaries/hunspell-el/valid-words-source.json
 !www/ocr.js
 !www/offscreen-7.html
 !www/offscreen-7.js
-!www/offscreen-storage.js
 !www/peerjs-7.min.js
 !www/popup-7.js
 !www/selection-7.css

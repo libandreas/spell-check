@@ -487,8 +487,7 @@ let incomingShareId = null;
 function endIncomingShare() {
 	incomingShareId = null;
 	stopIncomingAudio();
-	if (activeConnection?.open) updateAudioControlsTitle?.('Connected to computer');
-	else stopAudioControls?.();
+	updateAudioControlsTitle?.(activeConnection?.open ? 'Connected to computer' : 'Waiting for computer…');
 }
 
 function stopIncomingAudio() {
@@ -580,6 +579,7 @@ function receiveComputerAudio(call) {
 logAudio(desktopPage ? 'Desktop audio sender opened.' : 'Phone audio receiver opened.');
 
 if (!desktopPage) {
+	if (supportsMedia && !stopAudioControls) startAudioControls('Waiting for computer…');
 	document.addEventListener('click', () => {
 		const player = computerAudioPlayer;
 		if (player?.paused) player.play().catch(error => logAudio(`Playback after tap: ${error.name}: ${error.message}`, true));
@@ -800,12 +800,14 @@ function selectConnection(connection) {
 		else {
 			stopPhoneMic();
 			endIncomingShare();
-			if (!connection) stopAudioControls?.();
 			for (const delivery of pendingDeliveries.values()) delivery.reject(new Error('Delivery not confirmed.'));
 		}
 	}
 	if (connection) {
-		if (!desktopPage && supportsMedia && !stopAudioControls) startAudioControls('Connected to computer');
+		if (!desktopPage) {
+			if (supportsMedia && !stopAudioControls) startAudioControls('Connected to computer');
+			else updateAudioControlsTitle?.('Connected to computer');
+		}
 		invitedComputer = null;
 		phoneAttempt = 0;
 		triedComputers.clear();

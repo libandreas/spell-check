@@ -102,43 +102,6 @@ window.addEventListener('load', () => {
 	});
 });
 
-function setSidebarFeedbackContainer(containerId, text = '') {
-	const container = document.getElementById(containerId);
-	if (!container) return;
-
-	const textElement = container.querySelector('.text');
-	if (textElement) textElement.textContent = String(text || '');
-
-	container.classList.remove('collapsed');
-	container.classList.add('expanded');
-}
-
-function clearSidebarFeedbackContainer(containerId) {
-	const container = document.getElementById(containerId);
-	if (!container) return;
-
-	container.classList.remove('expanded');
-	container.classList.add('collapsed');
-
-	const textElement = container.querySelector('.text');
-	if (textElement) textElement.textContent = '';
-}
-
-function formatSidebarFeedbackProgress(progress = 0) {
-	const numericProgress = Number(progress);
-	const safeProgress = Math.max(0, Math.min(100, Number.isFinite(numericProgress) ? numericProgress : 0));
-	return safeProgress.toFixed(2);
-}
-
-function appendSidebarStreamingChunk(chunk = '') {
-	const container = document.getElementById('streaming-container');
-	if (!container) return;
-
-	const textElement = container.querySelector('.text');
-	const currentText = String(textElement?.textContent || '');
-	setSidebarFeedbackContainer('streaming-container', `${currentText}${String(chunk || '')}`);
-}
-
 function getOpenPanels() {
 	return [
 		document.getElementById('connect-panel'),
@@ -194,84 +157,6 @@ function update_chat_loading(loading = false) {
 	const inputContainer = document.getElementById('chat-input-container');
 	sendButton.disabled = loading;
 	inputContainer.classList.toggle('loading', loading);
-}
-
-function setProgressPanelState(containerId, text = '', expanded = false) {
-	const container = document.getElementById(containerId);
-	if (!container) {
-		return;
-	}
-
-	const textSpan = container.querySelector('.text');
-	if (textSpan) {
-		textSpan.textContent = String(text || '');
-	}
-
-	container.classList.toggle('expanded', expanded);
-	container.classList.toggle('collapsed', !expanded);
-}
-
-function showOcrProcessingStatus(text = '') {
-	setProgressPanelState('processing-container', text, true);
-}
-
-function hideOcrProcessingStatus() {
-	setProgressPanelState('processing-container', '', false);
-}
-
-function showOcrDownloadStatus(text = '') {
-	setProgressPanelState('download-container', text, true);
-}
-
-function hideOcrDownloadStatus() {
-	setProgressPanelState('download-container', '', false);
-}
-
-window.showOcrProcessingStatus = showOcrProcessingStatus;
-window.hideOcrProcessingStatus = hideOcrProcessingStatus;
-window.showOcrDownloadStatus = showOcrDownloadStatus;
-window.hideOcrDownloadStatus = hideOcrDownloadStatus;
-
-// Function to detect operating system from user agent
-function detectOperatingSystem() {
-	const userAgent = navigator.userAgent;
-	const platform = navigator.platform;
-
-	if (userAgent.includes('Windows NT 10.0')) return 'Windows 10/11';
-	if (userAgent.includes('Windows NT 6.3')) return 'Windows 8.1';
-	if (userAgent.includes('Windows NT 6.2')) return 'Windows 8';
-	if (userAgent.includes('Windows NT 6.1')) return 'Windows 7';
-	if (userAgent.includes('Windows NT')) return 'Windows';
-	if (userAgent.includes('Mac OS X')) {
-		const match = userAgent.match(/Mac OS X (\d+[._]\d+[._]?\d*)/);
-		if (match) {
-			const version = match[1].replace(/_/g, '.');
-			return `macOS ${version}`;
-		}
-		return 'macOS';
-	}
-	if (userAgent.includes('Linux')) {
-		if (userAgent.includes('Android')) {
-			const match = userAgent.match(/Android (\d+\.?\d*)/);
-			return match ? `Android ${match[1]}` : 'Android';
-		}
-		if (userAgent.includes('Ubuntu')) return 'Ubuntu Linux';
-		return 'Linux';
-	}
-	if (userAgent.includes('iPhone OS') || userAgent.includes('iOS')) {
-		const match = userAgent.match(/OS (\d+[._]\d+[._]?\d*)/);
-		if (match) {
-			const version = match[1].replace(/_/g, '.');
-			return `iOS ${version}`;
-		}
-		return 'iOS';
-	}
-	if (userAgent.includes('CrOS')) return 'Chrome OS';
-	if (platform.includes('Win')) return 'Windows';
-	if (platform.includes('Mac')) return 'macOS';
-	if (platform.includes('Linux')) return 'Linux';
-
-	return 'Unknown OS';
 }
 
 // Textarea auto-resize
