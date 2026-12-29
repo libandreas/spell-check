@@ -586,7 +586,7 @@ function showSpellCheckCorrectionHighlights(highlightContext, corrections) {
 async function clearSpellCheckSelection(selectionInfo) {
 	if (selectionInfo?.type === 'remote-iframe') {
 		const result = await replaceRemoteIframeSelection('', '', selectionInfo, { clearSpellCheckSelection: true });
-		if (!result?.success) throw new Error(result?.message || 'The frame selection could not be cleared.');
+		if (!result?.success) throw new Error(result?.message || uiMessage('clearSelectionFailed'));
 	} else {
 		const targetWindow = selectionInfo?.iframeWindow || selectionInfo?.element?.ownerDocument?.defaultView || window;
 		suppressProgrammaticSelectionTracking('spell-check-no-corrections');

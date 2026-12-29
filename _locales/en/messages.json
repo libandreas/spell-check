@@ -72,7 +72,7 @@
 	"dictateWait": { "message": "Please wait…" },
 	"dictateStop": { "message": "Stop / Accept" },
 	"dictateProgress": { "message": "Transcribing…" },
-	"dictateHelp": { "message": "This language applies to Dictate, OCR, translation and reading translations aloud." },
+	"dictateHelp": { "message": "Choose a language for dictation, text recognition (OCR), translation and reading translations aloud. The interface appears in Greek when you choose Greek and in English for other languages. Auto-detect follows your browser’s language." },
 	"dictateSetup": { "message": "Enable Dictate" },
 	"dictateDescription": { "message": "Allow microphone access to use Dictate. Speak naturally in your selected language to turn speech into text. Click Stop / Accept to insert the text or press Escape to cancel." },
 	"dictateGrant": { "message": "Grant permission" },
@@ -84,15 +84,12 @@
 	"ocrNoText": { "message": "No text found. Select another area." },
 	"ocrResultTitle": { "message": "Extracted text" },
 	"ocrCopied": { "message": "Text copied to clipboard." },
-	"ocrListen": { "message": "Listen" },
-	"ocrStop": { "message": "Stop" },
-	"ocrLoading": { "message": "Loading…" },
-	"ocrTranslate": { "message": "Translate" },
-	"ocrTranslating": { "message": "Translating…" },
+	"ocrPageChanged": { "message": "The page changed. Select the area again." },
+	"trialEnded": { "message": "The free trial period has ended." },
+	"clearSelectionFailed": { "message": "Could not clear the selection in the embedded page." },
 	"ocrOriginal": { "message": "Original" },
 	"ocrTranslated": { "message": "Translated text shown." },
 	"ocrOriginalShown": { "message": "Original text shown." },
 	"ocrCopy": { "message": "Copy" },
-	"ocrRetry": { "message": "Select again" },
-	"ocrClose": { "message": "Close" }
+	"ocrRetry": { "message": "Select again" }
 }

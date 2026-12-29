@@ -21,7 +21,7 @@
 		}
 		if (message.type !== 'select-page-area') return false;
 		if (!token || token !== message.token || document.hidden) {
-			respond({ error: 'The page changed. Select the area again.' });
+				respond({ error: ocrMessage('ocrPageChanged') });
 			return false;
 		}
 		token = null;
@@ -167,11 +167,11 @@
 			resultPanel.lang = uiLanguage;
 			resultTitle.textContent = ocrMessage('ocrResultTitle');
 			resultText.setAttribute('aria-label', ocrMessage('ocrResultTitle'));
-			listenButton.textContent = activeReading ? '⏹️ ' + ocrMessage('ocrStop') : '🔊 ' + ocrMessage('ocrListen');
+			listenButton.textContent = activeReading ? stopLabel : listenLabel;
 			updateTranslateButton();
 			copyButton.textContent = '📋 ' + ocrMessage('ocrCopy');
 			retryButton.textContent = '↺ ' + ocrMessage('ocrRetry');
-			closeButton.textContent = '✕ ' + ocrMessage('ocrClose');
+			closeButton.textContent = '✕ ' + ocrMessage('close');
 		}
 		renderCaptureLanguage();
 		uiLanguageEvents.addEventListener('change', renderCaptureLanguage);
@@ -191,7 +191,7 @@
 		function stopReading() {
 			const reading = activeReading;
 			activeReading = null;
-			listenButton.textContent = '🔊 ' + ocrMessage('ocrListen');
+			listenButton.textContent = listenLabel;
 			if (reading) {
 				getGlobalSpeechController()?.stop(OCR_SPEECH_OWNER);
 			}
@@ -201,7 +201,7 @@
 			if (translating) return;
 			translateButton.textContent = showingTranslated
 				? '↩️ ' + ocrMessage('ocrOriginal')
-				: '🌐 ' + ocrMessage('ocrTranslate');
+				: '🌐 ' + ocrMessage('translate');
 		}
 
 		function showResultPanel(text) {
@@ -287,12 +287,12 @@
 			const session = panelSession;
 			const request = {};
 			activeReading = request;
-			listenButton.textContent = '⏳ ' + ocrMessage('ocrLoading');
+			listenButton.textContent = loadingLabel;
 			setResultStatus('');
 			try {
 				const allowed = await checkUserTrial(trial => {
 					if (trial.expired && session === panelSession) {
-						setResultStatus('The free trial period has ended.', true);
+						setResultStatus(ocrMessage('trialEnded'), true);
 					}
 				});
 				if (!allowed) {
@@ -306,17 +306,17 @@
 				if (closed || session !== panelSession || activeReading !== request) return;
 				const controller = getSkiaSpeechController();
 				utterance.onstart = () => {
-					if (activeReading === request) listenButton.textContent = '⏹️ ' + ocrMessage('ocrStop');
+					if (activeReading === request) listenButton.textContent = stopLabel;
 				};
 				utterance.onend = () => {
 					if (activeReading !== request) return;
 					activeReading = null;
-					listenButton.textContent = '🔊 ' + ocrMessage('ocrListen');
+					listenButton.textContent = listenLabel;
 				};
 				utterance.onerror = event => {
 					if (activeReading !== request) return;
 					activeReading = null;
-					listenButton.textContent = '🔊 ' + ocrMessage('ocrListen');
+					listenButton.textContent = listenLabel;
 					if (event.error !== 'canceled' && event.error !== 'interrupted') {
 						console.error(`[Screenshot OCR] speech-failed | error=${event.error}`);
 						setResultStatus(String(event.error), true);
@@ -354,7 +354,7 @@
 			const session = panelSession;
 			translating = true;
 			translateButton.disabled = true;
-			translateButton.textContent = '⏳ ' + ocrMessage('ocrTranslating');
+			translateButton.textContent = '⏳ ' + ocrMessage('translating');
 			setResultStatus('');
 			const onProgress = event => {
 				if (!translating || session !== panelSession) return;
@@ -364,14 +364,14 @@
 					const progress = Math.max(0, Math.min(100, Number(event.detail.progress) || 0));
 					translateButton.textContent = `⏳ ${pair} ${progress.toFixed(0)}%`;
 				} else if (status === 'loading' || status === 'processing') {
-					translateButton.textContent = '⏳ ' + ocrMessage('ocrTranslating');
+					translateButton.textContent = '⏳ ' + ocrMessage('translating');
 				}
 			};
 			window.addEventListener('skia-translate-progress', onProgress);
 			try {
 				const allowed = await checkUserTrial(trial => {
 					if (trial.expired && session === panelSession) {
-						setResultStatus('The free trial period has ended.', true);
+						setResultStatus(ocrMessage('trialEnded'), true);
 					}
 				});
 				if (!allowed) return;
