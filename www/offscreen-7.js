@@ -3,6 +3,7 @@
 let capturing = false;
 
 const PHONE_MIC_PEER_KEY = 'speak-leaf:ext-phone-mic-peer-id';
+const MIC_SOURCE_KEY = 'speak-leaf:mic-source';
 const phoneHost = {
 	peer: null,
 	peerId: '',
@@ -10,17 +11,24 @@ const phoneHost = {
 	connection: null,
 	sessionId: '',
 	allowed: false,
+	micSource: localStorage.getItem(MIC_SOURCE_KEY) === 'phone' ? 'phone' : 'local',
 	error: '',
 	heartbeat: null,
 	activeRequest: null,
 	pendingStream: null
 };
 
+function setMicSource(source) {
+	phoneHost.micSource = source === 'phone' ? 'phone' : 'local';
+	localStorage.setItem(MIC_SOURCE_KEY, phoneHost.micSource);
+}
+
 function phoneMicStatusPayload() {
 	return {
 		peerId: phoneHost.peerId,
 		connected: Boolean(phoneHost.connection?.open),
 		allowed: Boolean(phoneHost.connection?.open && phoneHost.allowed),
+		micSource: phoneHost.micSource,
 		error: phoneHost.error
 	};
 }
@@ -161,6 +169,7 @@ function ensurePhonePeer() {
 				phoneHost.sessionId = crypto.randomUUID();
 				phoneHost.allowed = false;
 				phoneHost.error = '';
+				if (connection.metadata?.reconnect !== true) setMicSource('phone');
 				connection.send({ type: 'connected', liveDictation: true, appendDictation: true, resumeProbe: true });
 				sendPhoneMicHeartbeat();
 				clearInterval(phoneHost.heartbeat);
@@ -319,12 +328,14 @@ async function getDictationReadyState() {
 	} catch (_) {}
 	const phoneConnected = Boolean(phoneHost.connection?.open);
 	const phoneMicAllowed = Boolean(phoneConnected && phoneHost.allowed);
-	const ready = phoneMicAllowed || (permissionState === 'granted' && hasLocalMic);
+	const usePhone = phoneHost.micSource === 'phone' && phoneMicAllowed;
+	const ready = usePhone || (permissionState === 'granted' && hasLocalMic);
 	return {
 		permissionState,
 		hasLocalMic,
 		phoneConnected,
 		phoneMicAllowed,
+		micSource: phoneHost.micSource,
 		peerId: phoneHost.peerId,
 		ready
 	};
@@ -342,6 +353,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 	}
 	if (message.type === 'phone-mic-disconnect') {
 		clearPhoneConnection();
+		setMicSource('local');
+		respond(phoneMicStatusPayload());
+		return false;
+	}
+	if (message.type === 'set-mic-source') {
+		setMicSource(message.source);
+		broadcastPhoneMicStatus();
 		respond(phoneMicStatusPayload());
 		return false;
 	}
@@ -410,7 +428,7 @@ chrome.runtime.onConnect.addListener(port => {
 			if (message.nativeLocal) recognition.processLocally = true;
 			recognition.continuous = true;
 			let audioTrack;
-			if (phoneHost.connection?.open && phoneHost.allowed) {
+			if (phoneHost.micSource === 'phone' && phoneHost.connection?.open && phoneHost.allowed) {
 				const remote = await acquirePhoneAudioTrack(abortController.signal);
 				if (activeDictationPort !== port) {
 					remote.cleanup();

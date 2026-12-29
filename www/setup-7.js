@@ -1,15 +1,27 @@
 'use strict';
 
 const grant = document.getElementById('btn-grant-mic');
+const useLocalMic = document.getElementById('btn-use-local-mic');
+const usePhoneMic = document.getElementById('btn-use-phone-mic');
 const permissionMessages = document.querySelectorAll('#mic-permission-status [data-state]');
 const micError = document.getElementById('mic-error');
 let granting = false;
+let localPermissionState = 'prompt';
+let currentMicSource = 'local';
+
+function updateSourceButtons() {
+	if (useLocalMic) {
+		useLocalMic.hidden = !(localPermissionState === 'granted' && currentMicSource === 'phone');
+	}
+}
 
 function showPermission(state, closeOnGrant = false) {
+	localPermissionState = state;
 	micError.textContent = '';
 	for (const message of permissionMessages) message.hidden = message.dataset.state !== state;
 	grant.hidden = state === 'granted';
 	grant.disabled = granting || state === 'granted';
+	updateSourceButtons();
 	if (state === 'granted' && closeOnGrant) {
 		window.close();
 	}
@@ -21,6 +33,8 @@ grant.addEventListener('click', async () => {
 	try {
 		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 		stream.getTracks().forEach(track => track.stop());
+		await chrome.runtime.sendMessage({ type: 'set-mic-source', source: 'local' }).catch(() => {});
+		currentMicSource = 'local';
 		showPermission('granted', true);
 	} catch (error) {
 		showPermission(error.name === 'NotAllowedError' ? 'denied' : 'prompt');
@@ -28,6 +42,32 @@ grant.addEventListener('click', async () => {
 	} finally {
 		granting = false;
 		grant.disabled = grant.hidden;
+	}
+});
+
+useLocalMic?.addEventListener('click', async () => {
+	useLocalMic.disabled = true;
+	try {
+		const status = await chrome.runtime.sendMessage({ type: 'set-mic-source', source: 'local' });
+		applyPhoneStatus(status, false);
+		window.close();
+	} catch (error) {
+		micError.textContent = `${error.message} `;
+	} finally {
+		useLocalMic.disabled = false;
+	}
+});
+
+usePhoneMic?.addEventListener('click', async () => {
+	usePhoneMic.disabled = true;
+	try {
+		const status = await chrome.runtime.sendMessage({ type: 'set-mic-source', source: 'phone' });
+		applyPhoneStatus(status, false);
+		window.close();
+	} catch (error) {
+		phoneError.textContent = `${error.message} `;
+	} finally {
+		usePhoneMic.disabled = false;
 	}
 });
 
@@ -74,14 +114,17 @@ function applyPhoneStatus(status, fromEvent = false) {
 	} else {
 		phoneError.textContent = '';
 	}
+	if (status.micSource) currentMicSource = status.micSource;
+	updateSourceButtons();
 	if (status.peerId) renderPhoneQr(status.peerId);
 	disconnectPhone.hidden = !status.connected;
 	const ready = Boolean(status.connected && status.allowed);
+	if (usePhoneMic) usePhoneMic.hidden = !(ready && currentMicSource !== 'phone');
 	if (ready) {
 		showPhoneState('ready');
 		phoneQr.hidden = true;
 		phoneLinkRow.hidden = true;
-		if (fromEvent && !wasPhoneReady) {
+		if (fromEvent && !wasPhoneReady && currentMicSource === 'phone') {
 			wasPhoneReady = true;
 			setTimeout(() => window.close(), 900);
 			return;

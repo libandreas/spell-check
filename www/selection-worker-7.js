@@ -69,6 +69,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 			.then(respond, error => respond({ error: error.message }));
 		return true;
 	}
+	if (message.type === 'set-mic-source') {
+		ensureToolsDocument().then(() => chrome.runtime.sendMessage({ type: 'set-mic-source', source: message.source, target: 'offscreen' }))
+			.then(respond, error => respond({ error: error.message }));
+		return true;
+	}
 	if (message.type !== 'prepare-ocr') return false;
 	ensureToolsDocument().then(() => respond({ success: true }), error => respond({ error: error.message }));
 	return true;
