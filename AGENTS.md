@@ -26,6 +26,7 @@
 
 ## Browser use
 
+- Always use the user's Chrome browser instead of the agent's built-in browser whenever an available plugin or tool supports it (such as Chrome DevTools, browser-use, Playwright, or CUA).
 - Prefer headless mode when the task and available tools support it. Use accessibility roles, names, and labels to find controls directly.
 - When you need the accessibility tree, inspect only the relevant area and limit it to depth 3 where supported. Read a deeper branch only when needed. Keep tool output short to save tokens.
 - Take screenshots of the browser or page only when a visual check is necessary, such as verifying photo orientation before publishing. Capture only the relevant area where supported.
