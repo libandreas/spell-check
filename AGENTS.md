@@ -3,7 +3,7 @@
 ## Writing and collaboration
 
 - Use the application's name in any content, including code, only when explicitly requested.
-- Write naturally and directly, avoiding stiff, bureaucratic or literal translations (especially in Greek, use everyday tech language people actually speak). Avoid mid-sentence dashes. Keep UI messages brief. Say what to do and where, adding the reason or result when helpful.
+- Write naturally and directly like a human, avoiding stiff, bureaucratic or literal translations (especially in Greek, use everyday tech language people actually speak) and avoiding repetition across sections. Avoid mid-sentence dashes. Keep UI messages brief. Say what to do and where, adding the reason or result when helpful.
 - Use project context to interpret voice transcription. State assumptions that affect the result. Correct spelling in project text you work with and leave the user's messages as written.
 - When asked to change, add to, shorten, or translate text in a title, description, or any other text field, rewrite the whole field from scratch. Do not only append the requested addition or translate word for word.
 - Before answering a project question or changing code, trace the relevant entry points, classes, functions, callbacks and listeners through to their effects. Reuse what you learned from unchanged files.

@@ -27,9 +27,8 @@
 					<a href="https://ceres-assistant.com/ceres-ide/"><strong>AI Coding Assistant</strong></a>
 					<a href="https://libandreas.github.io/luna-crop/"><strong>Browser AI Image Editor</strong></a>
 					<a href="https://libandreas.github.io/whirlpool/"><strong>Document Semantic Search</strong></a>
-					<a href="../"><strong>Spell Check &amp; Translate</strong></a>
+					<a href="../"><strong>Spell Check, Dictate &amp; Read Aloud</strong></a>
 					<a href="https://libandreas.github.io/astra-talk/"><strong>Instant Push-to-Talk</strong></a>
-					<a href="https://libandreas.github.io/astra-dictate/"><strong>Dictate from Mobile</strong></a>
 				</div>
 				<a href="https://andreaspa.gumroad.com/l/spell-check" class="nav-link" target="_blank" rel="noopener noreferrer">Pricing</a>
 				<a href="https://ceres-assistant.com/web/partner-tools.php" class="nav-link">Partner Tools</a>
@@ -45,10 +44,10 @@
 				<h1 class="text-1">How Speak Leaf handles your information</h1>
 			</div>
 			<article class="html">
-				<p>This policy covers the Speak Leaf browser extension. Last updated 29 December 2026.</p>
+				<p>This policy covers the Speak Leaf browser extension, desktop app and companion web app. Last updated 29 December 2026.</p>
 
 				<h2>Overview</h2>
-				<p>Speak Leaf checks spelling, translates text, synthesizes speech and extracts words from images on your device. When you choose Dictate, Chrome’s speech recognition turns your voice into text. We do not receive your selections, audio or screenshots on our servers.</p>
+				<p>Speak Leaf checks spelling, translates text, synthesizes speech and extracts words from images on your device. Dictation uses Chrome’s speech recognition or your phone’s browser, and optional phone pairing uses encrypted WebRTC. We do not receive your selections, dictated text, audio or screenshots on our servers.</p>
 
 				<h2>Text you select or edit</h2>
 				<p>The extension runs on websites so it can detect selections and editable fields, show relevant actions in the toolbar and right-click menu, and put corrections or translations back in the right place.</p>
@@ -60,7 +59,13 @@
 
 				<h2>Dictation and microphone access</h2>
 				<p>Microphone access is requested only when you choose Dictate and grant permission in Chrome. The microphone turns on while dictation is active and stops when you finish, press Escape or close the tab.</p>
-				<p>Dictation uses Chrome’s built-in speech recognition API to convert your speech into text and insert it into your selected field. Depending on your browser and settings, Chrome may send audio to Google’s speech recognition service. We do not record, store or receive your audio on our servers.</p>
+				<p>Dictation uses Chrome’s built-in speech recognition API to convert your speech into text and insert it into your selected field. Depending on your browser and settings, Chrome may process speech locally offline or send audio to Google’s speech recognition service. We do not record, store or receive your audio on our servers.</p>
+
+				<h2>Phone microphone, desktop app and Phone Speakers</h2>
+				<p>You can pair your phone with Chrome to use it as a microphone, or with the desktop app to dictate into any program on your computer. Scanning the QR code or opening the invite link connects the two devices using a device identifier. Share that link only with devices you want to pair.</p>
+				<p>To display the QR code, the app requests the image from <a href="https://goqr.me/api/doc/create-qr-code/">QR Server</a>, which logs the IP address and referring page without keeping the code contents. Both devices store pairing details locally so they can reconnect.</p>
+				<p>Audio and dictated text travel between your phone and computer over encrypted WebRTC. <a href="https://peerjs.com/docs/">PeerJS</a> handles signaling and receives connection details such as IP addresses and device identifiers, and a Google STUN service helps devices discover their network address. Directly connected devices may see each other’s IP addresses, and a PeerJS relay may forward encrypted traffic when a direct connection is not possible.</p>
+				<p>In the desktop app, your phone’s browser recognizes speech and sends the text to be typed at your cursor without reading the rest of your document. On Windows, turning on Phone Speakers forwards selected computer audio to your paired phone only while active. Sharing system audio can include sounds or calls from other programs, so choose sources carefully and stop sharing whenever you finish.</p>
 
 				<h2>Text recognition (OCR) and the clipboard</h2>
 				<p>When you choose Extract Text, the extension takes one screenshot of the visible part of the current page or of a screen, window or tab you choose to share. It stores the screenshot temporarily in your browser.</p>
@@ -80,7 +85,7 @@
 				<p>If you contact support, we use the details you send to respond. People may read user content only with your permission, when necessary for security or when required by law.</p>
 
 				<h2>Keeping and removing your information</h2>
-				<p>Clear the license field to remove your saved key. To remove local records and preferences, clear the extension’s storage or uninstall it. Manage synced data in your browser settings and clipboard history in your system settings.</p>
+				<p>Clear the license field to remove your saved key. To remove local records, pairing details and preferences, clear the extension’s storage, clear site data for libandreas.github.io on your phone or uninstall the app. Manage synced data in your browser settings and clipboard history in your system settings.</p>
 				<p>Uninstalling the extension does not erase records held by other services. Contact the relevant provider about retention or deletion. You can ask us to delete information you sent us for support.</p>
 
 				<h2>Changes to this policy</h2>
@@ -109,9 +114,8 @@
 	            <a href="https://ceres-assistant.com/ceres-ide/">AI Coding Assistant</a>
 	            <a href="https://libandreas.github.io/luna-crop/">Browser AI Image Editor</a>
 	            <a href="https://libandreas.github.io/whirlpool/">Document Semantic Search</a>
-	            <a href="../">Spell Check &amp; Translate</a>
+	            <a href="../">Spell Check, Dictate &amp; Read Aloud</a>
 	            <a href="https://libandreas.github.io/astra-talk/">Instant Push-to-Talk</a>
-	            <a href="https://libandreas.github.io/astra-dictate/">Dictate from Mobile</a>
 	        </div>
 
 	        <div class="footer-section">
@@ -121,7 +125,6 @@
 	            <a href="https://libandreas.github.io/whirlpool/web/privacy-policy.html">Whirlpool privacy policy</a>
 	            <a href="./privacy-policy.html">Speak Leaf privacy policy</a>
 	            <a href="https://libandreas.github.io/astra-talk/web/privacy-policy.html">Astra Talk privacy policy</a>
-	            <a href="https://libandreas.github.io/astra-dictate/web/privacy-policy.html">Astra Dictate privacy policy</a>
 	            <a target="_blank" href="../LICENSE.html">Terms of use</a>
 	        </div>
 

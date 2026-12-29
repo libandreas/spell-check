@@ -573,9 +573,10 @@ main[tabindex]:focus-visible {
 
 .product-install-options {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: center;
-	gap: 1rem;
+	gap: 1.25rem;
 }
 
 .product-install-option {

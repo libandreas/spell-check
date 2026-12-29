@@ -124,7 +124,6 @@ if (!isExtensionContext) {
 		});
 		const report = console.error.bind(console);
 		panel.addEventListener('toggle', () => {
-			panel.querySelector('summary').textContent = panel.open ? 'Close debug logs' : 'Open debug logs';
 			if (panel.open) output.scrollTop = output.scrollHeight;
 		});
 		for (const level of ['debug', 'log', 'info', 'warn', 'error']) {
