@@ -1,6 +1,9 @@
 /** Translate plain text with Chrome's on-device Translator API. */
 const TRANSLATOR_API_UNAVAILABLE_ERROR_CODE = 'TRANSLATOR_API_UNAVAILABLE';
-const TRANSLATOR_API_UNSUPPORTED_MESSAGE = 'Built-in translation is not available in this browser.';
+let TRANSLATOR_API_UNSUPPORTED_MESSAGE = uiMessage('translatorUnavailable');
+uiLanguageEvents.addEventListener('change', () => {
+	TRANSLATOR_API_UNSUPPORTED_MESSAGE = uiMessage('translatorUnavailable');
+});
 const TRANSLATOR_API_SUPPORTED_LANGUAGE_CODES = new Set([
 	'ar', 'bg', 'bn', 'cs', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'hi',
 	'hr', 'hu', 'id', 'it', 'iw', 'ja', 'kn', 'ko', 'lt', 'mr', 'nl', 'no',
@@ -128,7 +131,7 @@ async function getOrCreateTranslateTranslator(sourceLanguage, targetLanguage) {
 				targetLanguage: normalizedTargetLanguage
 			});
 			if (availability === null || isTranslatorAvailabilityUnavailable(availability)) {
-				throw createTranslatorApiError(`Built-in Translator API unavailable: ${availability}`, availability);
+		throw createTranslatorApiError(`${TRANSLATOR_API_UNSUPPORTED_MESSAGE} (${availability})`, availability);
 			}
 			if (isTranslatorAvailabilityDownloadable(availability)) {
 				shouldMonitorDownload = true;
@@ -184,7 +187,7 @@ async function translateTextOnDevice(inputText, languagePair) {
 		languagePair.sourceLanguageCode,
 		languagePair.targetLanguageCode
 	);
-	if (!translatedText) throw new Error('Built-in translation did not return text.');
+		if (!translatedText) throw new Error(uiMessage('translationEmpty'));
 
 	const translatedElement = document.createElement('div');
 	translatedElement.textContent = translatedText;

@@ -49,7 +49,7 @@ chrome.runtime.onConnect.addListener(port => {
 					field.remove();
 				}
 			}
-			port.postMessage({ copied: Boolean(text) });
+			port.postMessage({ copied: Boolean(text), text });
 		} catch (error) {
 			if (!signal.aborted) port.postMessage({ error: error.message });
 		}

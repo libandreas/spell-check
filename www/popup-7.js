@@ -41,10 +41,6 @@ async function initializeDefaultLanguageSetting() {
 	if (!languageSelect) {
 		return;
 	}
-	const browserLanguage = navigator.language.replace(/_/g, '-');
-	const languageName = new Intl.DisplayNames(['en'], { type: 'language' }).of(browserLanguage.split('-')[0]);
-	languageSelect.querySelector('option[value="auto"]').textContent = `Auto-detect (${languageName}, ${browserLanguage})`;
-
 	try {
 		const storedLanguage = String(await getStorageData(DEFAULT_LANGUAGE_STORAGE_KEY) || '').trim();
 		const selectedLanguage = Array.from(languageSelect.options).some((option) => option.value === storedLanguage)
@@ -101,8 +97,35 @@ if (typeof document === 'undefined') {
 		return true;
 	});
 } else {
-	document.title = chrome.i18n.getMessage('extensionName');
+	function renderPopupLanguage() {
+		document.title = uiMessage('extensionName');
+		for (const element of document.querySelectorAll('[data-i18n]')) {
+			element.textContent = uiMessage(element.dataset.i18n);
+		}
+		const close = document.getElementById('close-settings');
+		close.title = uiMessage('close');
+		close.setAttribute('aria-label', close.title);
+		const licenseInput = document.getElementById('license-key-input');
+		licenseInput.placeholder = uiMessage('licensePlaceholder');
+		licenseInput.setAttribute('aria-label', uiMessage('licenseKey'));
+		const status = document.getElementById('license-key-status');
+		if (!status.dataset.licenseStatus && !status.dataset.usageText) status.textContent = uiMessage('loading');
+		document.getElementById('dictate-help').textContent = uiMessage('dictateHelp');
+		const browserLanguage = navigator.language.replace(/_/g, '-');
+		const names = new Intl.DisplayNames([uiLanguage], { type: 'language' });
+		for (const option of document.getElementById('default-language').options) {
+			if (option.value === 'auto') {
+				option.textContent = uiMessage('automatic', `${names.of(browserLanguage.split('-')[0])}, ${browserLanguage}`);
+			} else {
+				option.dataset.english ??= option.textContent;
+				option.textContent = uiLanguage === 'el' ? names.of(option.value) : option.dataset.english;
+			}
+		}
+	}
 	document.addEventListener('DOMContentLoaded', async () => {
+		await uiLanguageReady;
+		renderPopupLanguage();
+		uiLanguageEvents.addEventListener('change', renderPopupLanguage);
 		initializeDefaultLanguageSetting();
 		void initializeSpeechSynthesisSetting();
 		const hideToolbar = document.getElementById('disable-selection-floating-toolbar');
@@ -163,11 +186,11 @@ async function showCaptureError(detail) {
 
 async function capturePage(windowId) {
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
-	if (!tab) throw new Error('No active tab in this window.');
+	if (!tab) throw new Error(uiMessage('noTab'));
 	const target = await chrome.tabs.sendMessage(tab.id, { type: 'prepare-page-selection' }, { frameId: 0 });
 	const imageData = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
 	const [current] = await chrome.tabs.query({ active: true, windowId });
-	if (current?.id !== tab.id) throw new Error('The active tab changed. Select the page again.');
+	if (current?.id !== tab.id) throw new Error(uiMessage('tabChanged'));
 	const result = await chrome.tabs.sendMessage(tab.id, {
 		type: 'select-page-area', imageData, token: target.token
 	}, { frameId: 0 });

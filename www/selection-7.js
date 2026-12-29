@@ -312,7 +312,7 @@ function showExtensionContextRefreshWarning() {
 	}
 	lastExtensionContextWarningAt = now;
 
-	trigger_error('Extension updated in the background. Refresh this page to continue.');
+	trigger_error(extensionRefreshMessage);
 }
 
 function clearVirtualHoverState(container, selector = OWN_FLOATING_ACTIONS) {
@@ -422,6 +422,7 @@ function setupVirtualClickHandler() {
 			isInteractingWithOdysseyButton = false;
 			floatingButtonPreventRelocate = false;
 		}, 160);
+		if (state.link.classList.contains('odyssey-transcript-link') && !event.isTrusted) return;
 		if (findFloatingButtonLinkAtPoint(event.clientX, event.clientY) === state.link) {
 			void triggerVirtualClickAction(state.link);
 		}
@@ -546,7 +547,7 @@ async function handleVirtualCopyAction(link) {
 		}, 1000);
 	} catch (error) {
 		console.error(`[Ceres][Copy] Failed to copy selection: ${error?.stack || error?.message || String(error)}`);
-		trigger_error(`Copy failed: ${error?.message || String(error)}`);
+		trigger_error(uiMessage('copyFailed', error?.message || String(error)));
 		link.innerText = '📋';
 	}
 }
@@ -557,8 +558,8 @@ function initializeSelectionToolbar() {
 	if (!targetBody) return;
 	floatingButton = resolveFloatingBarContainer(targetBody);
 	for (const [className, label, title] of [
-		['odyssey-copy-link', '📋', 'Copy selected text'],
-		[ODYSSEY_LISTEN_LINK_CLASS, '🔊 Listen', 'Read selected text aloud']
+		['odyssey-copy-link', '📋', uiMessage('copySelection')],
+		[ODYSSEY_LISTEN_LINK_CLASS, listenLabel, uiMessage('readSelection')]
 	]) {
 		if (floatingButton.querySelector('.' + className)) continue;
 		const link = document.createElement('a');
@@ -611,6 +612,7 @@ function showFloatingButton(text, x, y, zIndex = 2147483647, fromContextMenu = f
 
 // Hide the floating button (no DOM removal)
 function hideFloatingButton(reason = 'hideFloatingButton-called', details = {}) {
+	if (activeDictation && !selectionFloatingToolbarDisabled) return;
 	if (!selectionFloatingToolbarDisabled && (hasActiveTextSelection() || hasActiveEditableCaret()) && getVisibleFloatingActionCount() > 0) {
 
 		return;
@@ -2648,9 +2650,37 @@ async function updateFloatingToolbarSetting() {
 
 async function initializeFloatingToolbars() {
 	if (isSelectionToolbarBlocked()) return;
+	await uiLanguageReady;
 	setupVirtualClickHandler();
 	await updateFloatingToolbarSetting();
 }
+
+uiLanguageEvents.addEventListener('change', () => {
+	if (!floatingButton || selectionFloatingToolbarDisabled) return;
+	stopTranslateLabelDetection();
+	for (const link of floatingButton.querySelectorAll(OWN_FLOATING_ACTIONS)) {
+		if (link.classList.contains('odyssey-copy-link')) link.title = uiMessage('copySelection');
+		if (link.classList.contains(ODYSSEY_LISTEN_LINK_CLASS)) {
+			link.title = uiMessage('readSelection');
+			link.innerText = activeReading ? stopLabel : listenLabel;
+		}
+		if (link.classList.contains('odyssey-transcript-link')) {
+			link.title = uiMessage('dictate');
+			if (!activeDictation) link.innerText = DICTATE_DEFAULT_LABEL;
+		}
+		if (link.classList.contains('odyssey-spell-check-link') && !link.dataset.selectionActionPending) {
+			link.title = uiMessage('checkSelection');
+			link.innerText = '🍃 ' + uiMessage('spellCheck');
+		}
+		if (link.classList.contains('odyssey-translate-link') && !activeTranslateLink) {
+			link.title = uiMessage('translateSelection');
+			link.innerText = FLOATING_TRANSLATE_DEFAULT_LABEL;
+			scheduleTranslateLabelDetection(link, lastStoredText, link.style.display !== 'none');
+		}
+		if (link.classList.contains(ODYSSEY_TRANSLATED_LISTEN_LINK_CLASS)) void syncTranslatedListenLinkContent(link);
+	}
+	if (document.hasFocus() && storedSelectionInfo) void updateSelectionContextMenu(storedSelectionInfo);
+});
 
 chrome.storage.onChanged.addListener(changes => {
 	if (changes[SELECTION_FLOATING_TOOLBAR_DISABLED_KEY] || changes['--sync-tmp-fallback:' + SELECTION_FLOATING_TOOLBAR_DISABLED_KEY]) {

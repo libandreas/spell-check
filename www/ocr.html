@@ -13,10 +13,35 @@
 		#shade { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.32); pointer-events: none; }
 		#selection { position: absolute; box-sizing: border-box; background: rgba(59, 130, 246, 0.14); border: 2px solid #3b82f6; border-radius: 8px; pointer-events: none; }
 		#copy-result { position: absolute; margin: 0; color: white; font-size: 18px; font-weight: normal; pointer-events: none; }
+		#ocr-result-panel[hidden] { display: none; }
+		#ocr-result-panel { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(15, 23, 42, 0.82); cursor: default; user-select: text; touch-action: auto; }
+		.ocr-result-card { width: min(640px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 20px; box-sizing: border-box; background: #111827; color: #f9fafb; border: 1px solid #374151; border-radius: 14px; font: 16px/1.5 Arial, sans-serif; }
+		.ocr-result-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+		#ocr-result-title { margin: 0; font-size: 1.2rem; font-weight: 700; color: #f9fafb; }
+		#ocr-result-status { margin: 0; font-size: 0.95rem; color: #d1d5db; overflow-wrap: anywhere; }
+		#ocr-result-status[data-state="error"] { color: #fca5a5; }
+		#ocr-result-text { width: 100%; min-height: 140px; max-height: 45vh; padding: 12px; box-sizing: border-box; resize: vertical; background: #030712; color: #f9fafb; border: 1px solid #4b5563; border-radius: 8px; font: 16px/1.55 Arial, sans-serif; }
+		.ocr-result-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+		.ocr-action-btn { min-height: 44px; padding: 10px 16px; border: 1px solid #4b5563; border-radius: 8px; background: #1f2937; color: #f9fafb; font: 16px/1.2 Arial, sans-serif; cursor: pointer; }
+		.ocr-action-btn:hover:not(:disabled) { background: #374151; }
+		.ocr-action-btn.primary { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+		.ocr-action-btn.primary:hover:not(:disabled) { background: #1d4ed8; }
+		.ocr-action-btn:disabled { opacity: 0.65; cursor: wait; }
+		.ocr-action-btn:focus-visible, #ocr-result-text:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+		@media (max-width: 768px) {
+			.ocr-result-card { padding: 16px; }
+			.ocr-result-actions { flex-direction: column; }
+			.ocr-action-btn { width: 100%; }
+		}
 	</style>
 	<link rel="stylesheet" href="../common/errors-handler.css">
+	<script defer src="tab-7.js"></script>
 	<script defer src="../common/errors-handler.js"></script>
 	<script defer src="../common/storage-adapter.js"></script>
+	<script defer src="../common/message-manager-trial.js"></script>
+	<script defer src="selection-shared-7.js"></script>
+	<script defer src="../common/lpc-machine.js"></script>
+	<script defer src="translate.js"></script>
 	<script defer src="ocr-window.js"></script>
 </head>
 <body>
@@ -26,6 +51,22 @@
 			<div id="shade"></div>
 			<div id="selection" hidden></div>
 			<p id="copy-result" role="status" hidden></p>
+		</div>
+		<div id="ocr-result-panel" role="dialog" aria-modal="true" aria-labelledby="ocr-result-title" hidden>
+			<div class="ocr-result-card">
+				<div class="ocr-result-header">
+					<h2 id="ocr-result-title"></h2>
+					<button id="ocr-close-btn" class="ocr-action-btn" type="button"></button>
+				</div>
+				<textarea id="ocr-result-text" readonly></textarea>
+				<p id="ocr-result-status" role="status" aria-live="polite"></p>
+				<div class="ocr-result-actions">
+					<button id="ocr-listen-btn" class="ocr-action-btn primary" type="button"></button>
+					<button id="ocr-translate-btn" class="ocr-action-btn" type="button"></button>
+					<button id="ocr-copy-btn" class="ocr-action-btn" type="button"></button>
+					<button id="ocr-retry-btn" class="ocr-action-btn" type="button"></button>
+				</div>
+			</div>
 		</div>
 	</main>
 </body>

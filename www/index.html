@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>One-Click Spell Check &amp; Translate / Speak Leaf</title>
+	<title>Spell Check, Read Aloud, Dictate / Speak Leaf</title>
 	<meta property="og:image" content="../social-preview.jpg">
 	<link rel="stylesheet" href="api-manager-7.css">
 	<link rel="stylesheet" href="../common/errors-handler.css">
@@ -19,14 +19,14 @@
 			<button id="close-settings" class="close-button" type="button" aria-label="Close" title="Close">×</button>
 			<div class="historybox">
 				<div class="settings-section">
-					<h4>Tools</h4>
-					<button id="extract-page-button" class="api-input" type="button">🔍 Extract text from this page</button>
-					<button id="extract-text-button" class="api-input" type="button">🖥️ Extract text from desktop</button>
+					<h4 data-i18n="tools"></h4>
+					<button id="extract-page-button" class="api-input" type="button" data-i18n="extractPage"></button>
+					<button id="extract-text-button" class="api-input" type="button" data-i18n="extractDesktop"></button>
 				</div>
 				<div class="settings-section">
-					<h4>Settings</h4>
+					<h4 data-i18n="settings"></h4>
 					<div class="form-group">
-						<label for="default-language">Default language</label>
+						<label for="default-language" data-i18n="defaultLanguage"></label>
 						<select id="default-language" name="default-language" class="api-input">
 							<option value="auto">Auto-detect</option>
 							<option value="bg-BG">Bulgarian</option>
@@ -45,28 +45,29 @@
 							<option value="es-ES">Spanish (Spain)</option>
 							<option value="tr-TR">Turkish</option>
 						</select>
-						<p class="language-help"><small><em>Used for OCR, translation and reading translated text aloud.</em></small></p>
-						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> Hide the selection toolbar</label>
+						<p class="language-help"><small><em id="dictate-help"></em></small></p>
+						<label><input type="checkbox" id="disable-selection-floating-toolbar" disabled> <span data-i18n="hideToolbar"></span></label>
 					</div>
 				</div>
 				<div class="settings-section" role="radiogroup" aria-labelledby="speech-synthesis-heading">
-					<h4 id="speech-synthesis-heading">Speech synthesis</h4>
-					<p>Choose which engine reads text aloud.</p>
+					<h4 id="speech-synthesis-heading" data-i18n="synthesis"></h4>
+					<p data-i18n="engineHelp"></p>
 					<div class="radio-group">
-						<label><input type="radio" name="speech-synthesis" value="browser" checked disabled> Speech Synthesis</label>
+						<label><input type="radio" name="speech-synthesis" value="browser" checked disabled> <span data-i18n="browserVoice"></span></label>
 						<label><input type="radio" name="speech-synthesis" value="lpc" disabled> LPC</label>
 					</div>
 				</div>
 				<div class="settings-section not-in-vscode">
-					<h4>License key</h4>
-					<p>Paste your purchased license key.</p>
+					<h4 data-i18n="licenseKey"></h4>
+					<p data-i18n="licenseHelp"></p>
 					<div class="form-group">
 						<!-- <label for="license-key-input">License Key:</label> -->
 						<input type="text" id="license-key-input" class="api-input" placeholder="Enter your license key">
 					</div>
 					<div class="api-info">
-						<p><small>Status: <span id="license-key-status">Loading license status...</span></small></p>
+						<p><small><span data-i18n="statusLabel"></span> <span id="license-key-status"></span></small></p>
 					</div>
+					<button type="button" class="api-input" id="activate-license" data-i18n="activate"></button>
 				</div>
 			</div>
 		</div>

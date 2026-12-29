@@ -27,16 +27,16 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 	chrome.runtime.onMessage.addListener(progress);
 	try {
 		if (!current || current.isCaretOnly || !(current.isEditable || current.remoteIsEditable)) {
-			throw new Error('Select editable text first.');
+			throw new Error(uiMessage('selectEditable'));
 		}
 		const selectionInfo = { ...current, range: current.range?.cloneRange() };
 		const text = String(selectionInfo.text || '');
-		if (!text.trim()) throw new Error('Select text first.');
+		if (!text.trim()) throw new Error(uiMessage('selectText'));
 		const allowed = await checkUserTrial();
 		if (!allowed) return;
 		const plainText = selectionInfo.type === 'input-textarea' || !selectionInfo.html;
 		const markdown = plainText ? null : suryadarsan.htmlToMd(selectionInfo.html);
-		if (link) link.innerText = '⏳ Checking…';
+		if (link) link.innerText = '⏳ ' + uiMessage('checking');
 		const response = await chrome.runtime.sendMessage({
 			type: 'CERES_SPELL_CHECK', target: 'service-worker', requestId,
 			text, markdown, plainText
@@ -61,7 +61,7 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 			if (/\s/u.test(response.highlightText[sourceOffset] || '')) { sourceOffset++; continue; }
 			if (/\s/u.test(renderedText[outputOffset] || '')) { outputOffset++; continue; }
 			if (response.highlightText[sourceOffset] !== renderedText[outputOffset]) {
-				throw new Error(`${action} formatting changed the corrected text. No replacement was made.`);
+				throw new Error(uiMessage('formatChanged'));
 			}
 			offsets.set(sourceOffset++, outputOffset++);
 		}

@@ -17,7 +17,49 @@ let translatedReading = null;
 
 const ODYSSEY_TRANSLATED_LISTEN_LINK_CLASS = 'odyssey-translated-listen-link';
 
-const FLOATING_TRANSLATE_DEFAULT_LABEL = '🌍 Translate';
+let uiLanguage = chrome.i18n.getUILanguage().startsWith('el') ? 'el' : 'en';
+let MSG_MANAGER_UI_LANGUAGE = uiLanguage;
+let uiMessages;
+let uiRequest = 0;
+const uiLanguageEvents = new EventTarget();
+let extensionRefreshMessage, listenLabel, stopLabel, loadingLabel, processingLabel;
+let FLOATING_TRANSLATE_DEFAULT_LABEL, DICTATE_DEFAULT_LABEL;
+
+function uiMessage(key, value) {
+	if (!uiMessages) return chrome.i18n.getMessage(key, value);
+	const text = uiMessages[key];
+	return value === undefined ? text : text.replaceAll('$1', () => value);
+}
+
+function updateActionLabels() {
+	extensionRefreshMessage = uiMessage('refreshPage');
+	listenLabel = '🔊 ' + uiMessage('listen');
+	stopLabel = '⏹️ ' + uiMessage('stop');
+	loadingLabel = '⏳ ' + uiMessage('loading');
+	processingLabel = '⏳ ' + uiMessage('processing');
+	FLOATING_TRANSLATE_DEFAULT_LABEL = '🌍 ' + uiMessage('translate');
+	DICTATE_DEFAULT_LABEL = '🎙️ ' + uiMessage('dictate');
+}
+
+async function loadUiLanguage() {
+	const request = ++uiRequest;
+	const catalog = await chrome.runtime.sendMessage({ type: 'get-ui-catalog' });
+	if (request !== uiRequest) return;
+	if (catalog.error) throw new Error(catalog.error);
+	uiLanguage = MSG_MANAGER_UI_LANGUAGE = catalog.language;
+	uiMessages = catalog.messages;
+	if (location.protocol === 'chrome-extension:') document.documentElement.lang = uiLanguage === 'el' ? 'el-GR' : 'en';
+	updateActionLabels();
+	uiLanguageEvents.dispatchEvent(new Event('change'));
+}
+
+updateActionLabels();
+const uiLanguageReady = loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area === 'sync' && changes[DEFAULT_LANGUAGE_STORAGE_KEY]) {
+		loadUiLanguage().catch(error => console.error(`[Language] ${error.message}`));
+	}
+});
 
 const FLOATING_TRANSLATE_LABEL_DEBOUNCE_MS = 2000;
 
@@ -262,7 +304,7 @@ async function createReadingUtterance(text, language) {
 	const locale = languageCode === 'und' ? 'en-US' : languageCode;
 	const synthesis = window.speechSynthesis;
 	if (!synthesis?.speak || typeof SpeechSynthesisUtterance !== 'function') {
-		throw new Error('Speech synthesis is unavailable in this browser.');
+		throw new Error(uiMessage('speechSynthesisUnavailable'));
 	}
 	const primary = getPrimaryLanguageCode(locale);
 	if ((primary === 'el' || primary === 'en') && /\d/.test(text)) {
@@ -568,15 +610,15 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 		if (link) {
 			originalLabel = link.innerText;
 			link.dataset.selectionActionPending = '1';
-			link.innerText = ['listen', 'translated-listen'].includes(action) ? '⏳ Loading…' : '⏳ Processing…';
+			link.innerText = ['listen', 'translated-listen'].includes(action) ? loadingLabel : processingLabel;
 			showingInitialProgress = true;
 		}
 		const selection = capturedSelection === undefined
 			? await refreshSelectionForVirtualTextAction(action, { requireElement: false })
 			: capturedSelection;
-		if (!selection?.text?.trim()) throw new Error('Select text first.');
+		if (!selection?.text?.trim()) throw new Error(uiMessage('selectText'));
 		const editable = !!(selection.isEditable || selection.remoteIsEditable);
-		if (['spell-check', 'translate'].includes(action) && !editable) throw new Error('Select editable text first.');
+		if (['spell-check', 'translate'].includes(action) && !editable) throw new Error(uiMessage('selectEditable'));
 		const snapshot = { ...selection, range: selection.range?.cloneRange() };
 		if (action === 'spell-check') {
 			await handleVirtualSpellCheckAction(link, snapshot, requestId);
@@ -594,7 +636,7 @@ async function executeSelectionAction(action, link = null, capturedSelection) {
 		if (request && translatedReading === request) translatedReading = null;
 		if (showingInitialProgress) {
 			delete link.dataset.selectionActionPending;
-			if (link.innerText === '⏳ Processing…' || (link.innerText === '⏳ Loading…' &&
+			if (link.innerText === processingLabel || (link.innerText === loadingLabel &&
 				link !== activeTranslatedListenLink)) link.innerText = originalLabel;
 		}
 	}
@@ -619,7 +661,7 @@ async function handleVirtualListenAction(link, capturedSelection) {
 				delete link.dataset.readingOwner;
 				const owners = floatingButton.dataset;
 				link.dataset.toolbarOwner = owners.spellSelectionOwner || owners.voiceSelectionOwner || '';
-				link.innerText = '🔊 Listen';
+			link.innerText = listenLabel;
 			}
 			hideFloatingButton();
 		}
@@ -627,7 +669,7 @@ async function handleVirtualListenAction(link, capturedSelection) {
 	activeReading = request;
 	if (link) {
 		link.dataset.readingOwner = FLOATING_ACTION_OWNER;
-		link.innerText = '⏳ Loading…';
+		link.innerText = loadingLabel;
 	}
 	try {
 		const selection = capturedSelection === undefined
@@ -637,7 +679,7 @@ async function handleVirtualListenAction(link, capturedSelection) {
 		const text = selection?.html ? cleanHtmlForSpeech(selection.html) : cleanTextForSpeech(selection?.text || '');
 		if (!text.trim()) {
 			request.finish();
-			trigger_notice('No text selected to read');
+			trigger_notice(uiMessage('readFirst'));
 			return;
 		}
 		if (!await checkUserTrial()) {
@@ -649,7 +691,7 @@ async function handleVirtualListenAction(link, capturedSelection) {
 		const utterance = await createReadingUtterance(text, language);
 		if (activeReading !== request) return;
 		utterance.onstart = () => {
-			if (link && activeReading === request) link.innerText = '⏹️ Stop';
+			if (link && activeReading === request) link.innerText = stopLabel;
 		};
 		utterance.onend = () => {
 			if (activeReading !== request) return;
@@ -675,12 +717,12 @@ async function getTranslatedListenButtonDescriptor() {
 		preferredLanguageCode = normalizeLanguageCode(preferredLanguageCode) || 'en-US';
 	}
 
-	const displayLanguage = getLanguageDisplayName(preferredLanguageCode, 'en');
+	const displayLanguage = getLanguageDisplayName(preferredLanguageCode, uiLanguage);
 	return {
 		code: preferredLanguageCode,
-		translateLabel: `Translate in ${displayLanguage}`,
-		label: `🔊 Listen in ${displayLanguage}`,
-		title: `Translate to ${displayLanguage} and read the selected text aloud`
+		translateLabel: uiMessage('translateIn', displayLanguage),
+		label: '🔊 ' + uiMessage('listenIn', displayLanguage),
+		title: uiMessage('translateRead', displayLanguage)
 	};
 }
 
@@ -696,23 +738,23 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo, request)
 	const textToTranslate = selectionInfo?.html ? cleanHtmlForSpeech(selectionInfo.html)
 		: cleanTextForSpeech(selectionInfo?.text || '');
 	if (!textToTranslate.trim()) {
-		trigger_notice('No text selected to read');
+		trigger_notice(uiMessage('readFirst'));
 		return;
 	}
 	if (!await checkUserTrial()) return;
 	const descriptor = await getTranslatedListenButtonDescriptor();
 	if (translatedReading !== request) return;
 	activeTranslatedListenLink = link;
-	if (link) link.innerText = '⏳ Loading…';
+	if (link) link.innerText = loadingLabel;
 	const onStart = () => {
-		if (link && activeTranslatedListenLink === link) link.innerText = '⏹️ Stop';
+		if (link && activeTranslatedListenLink === link) link.innerText = stopLabel;
 	};
 	try {
 		const translationResult = await window.translateText(textToTranslate, {
 			targetLanguage: descriptor.code, preventAutoFlip: true, traceReading: true
 		});
 		if (translatedReading !== request) return;
-		if (link && activeTranslatedListenLink === link) link.innerText = '⏳ Loading…';
+		if (link && activeTranslatedListenLink === link) link.innerText = loadingLabel;
 		const translatedText = String(translationResult && typeof translationResult === 'object'
 			? translationResult.text || '' : translationResult || '').trim();
 		const spokenText = cleanTextForSpeech(translatedText);
@@ -743,7 +785,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo, request)
 	} catch (error) {
 		if (translatedReading !== request) return;
 		console.error('[Ceres][Listen In] Failed to translate and read selection: ' + (error?.message || error));
-		trigger_error('Translated Listen failed: ' + (error?.message || String(error)));
+		trigger_error(uiMessage('readFailed', error?.message || String(error)));
 		activeTranslatedListenLink = null;
 		await syncTranslatedListenLinkContent(link);
 		hideFloatingButton();
@@ -778,7 +820,7 @@ function scheduleTranslateLabelDetection(link, textToDetect, shouldShowTranslate
 		try {
 			const languagePair = await resolveTranslateLanguagePair(selectionText);
 			if (requestId !== translateLabelDetectRequestId || selectionText !== translateLabelSelectionText || !link.isConnected || activeTranslateLink === link) return;
-			link.innerText = '🌍 Translate in ' + getLanguageDisplayName(languagePair.targetLanguageCode, 'en');
+			link.innerText = '🌍 ' + uiMessage('translateIn', getLanguageDisplayName(languagePair.targetLanguageCode, uiLanguage));
 		} catch (error) {
 			if (requestId === translateLabelDetectRequestId && activeTranslateLink !== link) link.innerText = FLOATING_TRANSLATE_DEFAULT_LABEL;
 		}
@@ -792,13 +834,13 @@ async function handleVirtualTranslateAction(link, selectionInfo) {
 	try {
 		const textToTranslate = selectionInfo?.text || '';
 		if (!textToTranslate.trim()) {
-			trigger_notice('No text selected to translate');
+			trigger_notice(uiMessage('translateFirst'));
 			return;
 		}
 		if (!await checkUserTrial()) return;
 		saveSelectionToLocalStorage();
 		activeTranslateLink = link;
-		if (link) link.innerText = '⏳ Loading…';
+		if (link) link.innerText = loadingLabel;
 		const translationResult = await window.translateText(textToTranslate);
 		const translatedText = translationResult && typeof translationResult === 'object' ? translationResult.text : translationResult;
 		const translatedHtml = translationResult && typeof translationResult === 'object' ? translationResult.html : translationResult;
@@ -809,11 +851,103 @@ async function handleVirtualTranslateAction(link, selectionInfo) {
 		}
 	} catch (error) {
 		console.error('[Ceres][UI][Translate] Action failed: ' + (error?.message || error));
-		trigger_error('Translate failed: ' + (error?.message || String(error)));
+		trigger_error(uiMessage('translationFailed', error?.message || String(error)));
 	} finally {
 		if (link) link.innerText = originalText;
 		activeTranslateLink = null;
 		translateActionInFlight = false;
+	}
+}
+
+let activeDictation = null;
+
+async function handleDictateAction(link) {
+	if (activeDictation) {
+		activeDictation.stop();
+		return;
+	}
+	let finish;
+	const recording = new Promise(resolve => { finish = resolve; });
+	let port;
+	let startingTimer;
+	let recordingActive = false;
+	let cancelled = false;
+	function stop() {
+		if (!recordingActive) return;
+		recordingActive = false;
+		link.innerText = '⏳ ' + uiMessage('dictateProgress');
+		try {
+			port.postMessage({ type: 'stop' });
+		} catch (error) {
+			finish({ error: error.message });
+		}
+	}
+	function cancel() {
+		cancelled = true;
+		port?.disconnect();
+		finish({ cancelled: true });
+	}
+	function interact(event) {
+		if (!event.isTrusted || event.isComposing) return;
+		if (event.type === 'keydown' && event.key !== 'Escape' && event.key !== 'Enter') return;
+		if (event.key !== 'Escape' && !recordingActive) return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		if (event.repeat) return;
+		if (event.key === 'Escape') cancel();
+		else stop();
+	}
+	activeDictation = { stop };
+	link.innerText = '⏳ ' + uiMessage('dictateWait');
+	document.addEventListener('keydown', interact, true);
+	window.addEventListener('pagehide', cancel);
+	try {
+		const selection = await refreshSelectionForVirtualTextAction('dictate', { requireElement: false });
+		if (!selection?.isCaretOnly || !(selection.isEditable || selection.remoteIsEditable)) {
+			throw new Error(uiMessage('placeCursor'));
+		}
+		const snapshot = { ...selection, range: selection.range?.cloneRange() };
+		if (cancelled || !await checkUserTrial()) return;
+		const language = await getUserPreferredLanguage();
+		if (cancelled) return;
+		const response = await chrome.runtime.sendMessage({ type: 'prepare-dictation' });
+		if (cancelled || response.cancelled) return;
+		if (!response.success) throw new Error(response.error);
+		port = chrome.runtime.connect({ name: 'dictate' });
+		port.onDisconnect.addListener(() => {
+			finish({ error: chrome.runtime.lastError?.message || uiMessage('micDisconnected') });
+		});
+		startingTimer = setTimeout(() => finish({ errorKey: 'micTimeout' }), 15000);
+		port.onMessage.addListener(result => {
+			clearTimeout(startingTimer);
+			if (result.started) {
+				recordingActive = true;
+				link.innerText = '⏹️ ' + uiMessage('dictateStop');
+				document.addEventListener('click', interact, true);
+			} else {
+				finish(result);
+			}
+		});
+		port.postMessage({ type: 'start', language: language.code });
+		const speech = await recording;
+		recordingActive = false;
+		if (cancelled || speech.cancelled) return;
+		if (speech.errorKey) throw new Error(uiMessage(speech.errorKey));
+		if (speech.error) throw new Error(speech.error);
+		const result = await replaceCurrentSelectionFromFloatingToolbar(speech.text, null, snapshot, {
+			useCapturedSelection: true, preserveExactText: true, expectedText: '',
+			allowCaretFocusRecovery: false, verifyInsertion: true
+		});
+		if (!result.success) throw new Error(result.message);
+		await checkUserReviewPrompt();
+	} finally {
+		clearTimeout(startingTimer);
+		document.removeEventListener('keydown', interact, true);
+		document.removeEventListener('click', interact, true);
+		window.removeEventListener('pagehide', cancel);
+		port?.disconnect();
+		activeDictation = null;
+		link.innerText = DICTATE_DEFAULT_LABEL;
 	}
 }
 
@@ -836,20 +970,32 @@ function initializeSpellActions() {
 		translateLink.id = 'odyssey-translate-link';
 		translateLink.className = 'odyssey-translate-link';
 		translateLink.innerText = FLOATING_TRANSLATE_DEFAULT_LABEL;
-		translateLink.title = 'Translate to your language';
+		translateLink.title = uiMessage('translateSelection');
 		translateLink.setAttribute('tabindex', '-1');
 		translateLink.style.display = 'none';
 		translateLink.style.pointerEvents = 'none';
 		floatingButton.appendChild(translateLink);
 	}
 
+	if (!floatingButton.querySelector('.odyssey-transcript-link')) {
+		const transcriptLink = document.createElement('a');
+		transcriptLink.dataset.toolbarOwner = FLOATING_ACTION_OWNER;
+		transcriptLink.href = '#';
+		transcriptLink.className = 'odyssey-transcript-link';
+		transcriptLink.innerText = DICTATE_DEFAULT_LABEL;
+		transcriptLink.title = uiMessage('dictate');
+		transcriptLink.tabIndex = -1;
+		transcriptLink.style.display = 'none';
+		transcriptLink.style.pointerEvents = 'none';
+		floatingButton.appendChild(transcriptLink);
+	}
 	if (!floatingButton.querySelector('.odyssey-spell-check-link')) {
 		const spellCheckLink = document.createElement('a');
 		spellCheckLink.dataset.toolbarOwner = FLOATING_ACTION_OWNER;
 		spellCheckLink.href = '#';
 		spellCheckLink.className = 'odyssey-spell-check-link';
-		spellCheckLink.innerText = '🍃 Spell Check';
-		spellCheckLink.title = 'Check spelling in the selected text.';
+		spellCheckLink.innerText = '🍃 ' + uiMessage('spellCheck');
+		spellCheckLink.title = uiMessage('checkSelection');
 		spellCheckLink.setAttribute('tabindex', '-1');
 		spellCheckLink.style.display = 'none';
 		spellCheckLink.style.pointerEvents = 'none';
@@ -858,6 +1004,10 @@ function initializeSpellActions() {
 }
 
 function showSpellActions(hasText, editable, effectiveText) {
+	const transcriptLink = floatingButton.querySelector('.odyssey-transcript-link');
+	if (transcriptLink) {
+		transcriptLink.style.display = activeDictation || (editable && !hasText && storedSelectionInfo?.isCaretOnly) ? '' : 'none';
+	}
 	const translatedListenLink = floatingButton.querySelector('.' + ODYSSEY_TRANSLATED_LISTEN_LINK_CLASS);
 	if (translatedListenLink) {
 		translatedListenLink.style.display = hasText ? '' : 'none';
@@ -877,6 +1027,10 @@ function showSpellActions(hasText, editable, effectiveText) {
 }
 
 async function runSpellToolbarAction(link) {
+	if (link.classList.contains('odyssey-transcript-link')) {
+		await handleDictateAction(link);
+		return;
+	}
 	const className = link.className;
 	const action = className.includes('odyssey-spell-check-link') ? 'spell-check'
 		: className.includes(ODYSSEY_LISTEN_LINK_CLASS) ? 'listen'
@@ -945,13 +1099,13 @@ if (location.protocol !== 'chrome-extension:') {
 		const pair = event.detail?.languagePair;
 		if (status === 'downloading') {
 			const progress = Math.max(0, Math.min(100, Number(event.detail.progress) || 0));
-			activeLink.innerText = `⏳ Downloading ${pair} ${progress.toFixed(0)}%…`;
+			activeLink.innerText = '⏳ ' + uiMessage('downloading', `${pair} ${progress.toFixed(0)}%`);
 		} else if (status === 'loading-memory' || status === 'loading') {
-			activeLink.innerText = pair ? `⏳ Loading ${pair}…` : '⏳ Loading…';
+			activeLink.innerText = pair ? '⏳ ' + uiMessage('loadingPair', pair) : loadingLabel;
 		} else if (status === 'connecting') {
-			activeLink.innerText = '⏳ Connecting…';
+			activeLink.innerText = '⏳ ' + uiMessage('connecting');
 		} else if (status === 'processing') {
-			activeLink.innerText = '⏳ Translating…';
+			activeLink.innerText = '⏳ ' + uiMessage('translating');
 		}
 	});
 }

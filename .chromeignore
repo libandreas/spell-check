@@ -4,6 +4,7 @@
 !common/build-publish-chrome.js
 !AGENTS.md
 !favicon-chrome-7.png
+!favicon-7.png
 !LICENSE
 !_locales/en/messages.json
 !_locales/el/messages.json
@@ -39,6 +40,8 @@ dictionaries/hunspell-el/valid-words-source.json
 !www/selection-7.js
 !www/selection-shared-7.js
 !www/selection-worker-7.js
+!www/setup-7.html
+!www/setup-7.js
 !www/settings-7.js
 !www/spell-check-engine.js
 !www/spell-check.js

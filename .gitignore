@@ -3,7 +3,6 @@ generic-paste.js
 leipzig-machine.js
 lpc-machine.js
 /common/message-manager.js
-/common/message-manager-trial.js
 
 # Local dictionaries and OCR language data
 dictionaries/

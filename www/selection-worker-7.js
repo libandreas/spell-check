@@ -15,15 +15,47 @@ async function ensureToolsDocument(trace) {
 		trace?.('creating www/offscreen-7.html');
 		creatingDocument = chrome.offscreen.createDocument({
 			url: 'www/offscreen-7.html',
-			reasons: ['DISPLAY_MEDIA', 'WORKERS', 'DOM_PARSER', 'CLIPBOARD'],
-			justification: 'Capture screens, recognise selected text locally, copy it to the clipboard and check spelling with formatting.'
+			reasons: ['DISPLAY_MEDIA', 'USER_MEDIA', 'WORKERS', 'DOM_PARSER', 'CLIPBOARD'],
+			justification: 'Use the microphone for dictation, capture screens for OCR, copy text and check spelling.'
 		}).finally(() => { creatingDocument = null; });
 	}
 	return creatingDocument;
 }
 
+async function prepareDictation(sourceTabId) {
+	await ensureToolsDocument();
+	const query = { type: 'dictation-permission-state', target: 'offscreen' };
+	const permission = await chrome.runtime.sendMessage(query);
+	if (permission.error) throw new Error(permission.error);
+	if (permission.state === 'granted') return { success: true };
+
+	const setup = await chrome.tabs.create({ url: chrome.runtime.getURL('www/setup-7.html') });
+	const closed = await new Promise(resolve => {
+		function finish(value) {
+			clearTimeout(timer);
+			chrome.tabs.onRemoved.removeListener(onRemoved);
+			resolve(value);
+		}
+		function onRemoved(tabId) {
+			if (tabId === setup.id || tabId === sourceTabId) finish(tabId === setup.id);
+		}
+		const timer = setTimeout(() => finish(false), 120000);
+		chrome.tabs.onRemoved.addListener(onRemoved);
+	});
+	if (!closed) return { cancelled: true };
+	const current = await chrome.runtime.sendMessage(query);
+	if (current.error) throw new Error(current.error);
+	if (current.state !== 'granted' || !(await chrome.tabs.get(sourceTabId)).active) return { cancelled: true };
+	return { success: true };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-	if (message.type !== 'prepare-ocr' || sender.id !== chrome.runtime.id) return false;
+	if (sender.id !== chrome.runtime.id) return false;
+	if (message.type === 'prepare-dictation' && sender.tab) {
+		prepareDictation(sender.tab.id).then(respond, error => respond({ error: error.message }));
+		return true;
+	}
+	if (message.type !== 'prepare-ocr') return false;
 	ensureToolsDocument().then(() => respond({ success: true }), error => respond({ error: error.message }));
 	return true;
 });
@@ -33,12 +65,39 @@ let contextMenuUpdate = Promise.resolve();
 const spellCheckRequestTargets = new Map();
 
 const selectionActions = {
-	listen: 'Listen',
-	'translated-listen': 'Listen in your language',
-	'stop-listening': 'Stop listening',
-	'spell-check': 'Spell Check',
-	translate: 'Translate'
+	listen: 'listen',
+	'translated-listen': 'translatedListen',
+	'stop-listening': 'stopListening',
+	'spell-check': 'spellCheck',
+	translate: 'translate'
 };
+
+const languageKey = '.skia/language.txt';
+const uiCatalogs = new Map();
+
+async function getUiCatalog() {
+	const settings = await chrome.storage.sync.get(languageKey);
+	const selected = settings[languageKey];
+	const locale = !selected || selected === 'auto' ? chrome.i18n.getUILanguage() : selected;
+	const language = /^el(?:[-_]|$)/i.test(locale) ? 'el' : 'en';
+	if (!uiCatalogs.has(language)) {
+		const response = await fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`));
+		if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+		const entries = await response.json();
+		uiCatalogs.set(language, Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, entry.message])));
+	}
+	return { language, messages: uiCatalogs.get(language) };
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+	if (sender.id !== chrome.runtime.id || message.type !== 'get-ui-catalog') return false;
+	getUiCatalog().then(respond, error => respond({ error: error.message }));
+	return true;
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area === 'sync' && changes[languageKey]) void createContextMenus();
+});
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 	if (message.type !== 'SPEAKLEAF_CONTEXT_MENU_STATE' || sender.id !== chrome.runtime.id || !sender.tab) return false;
@@ -92,7 +151,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 				}, { frameId: sender.frameId }).catch(error => console.warn(`[Spell Check] request=${message.requestId} | ${error.message}`));
 			};
 			try {
-				if (typeof message.text !== 'string' || !message.text.trim()) throw new Error('Select text first.');
+				if (typeof message.text !== 'string' || !message.text.trim()) throw new Error((await getUiCatalog()).messages.selectText);
 				trace('received');
 				await ensureToolsDocument(trace);
 				trace('offscreen ready');
@@ -121,15 +180,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 function createContextMenus() {
 	contextMenuUpdate = contextMenuUpdate.then(async () => {
+		const { messages } = await getUiCatalog();
 		await chrome.contextMenus.removeAll();
 		chrome.contextMenus.create({
 			id: SELECT_ACTION_MENU_ID,
-			title: 'Select Action',
+			title: messages.selectAction,
 			contexts: ['selection']
 		});
-		for (const [id, title] of Object.entries(selectionActions)) {
+		for (const [id, key] of Object.entries(selectionActions)) {
 			chrome.contextMenus.create({
-				id, title, parentId: SELECT_ACTION_MENU_ID,
+				id, title: messages[key], parentId: SELECT_ACTION_MENU_ID,
 				contexts: ['selection'],
 				visible: id !== 'stop-listening'
 			});

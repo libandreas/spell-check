@@ -4,8 +4,8 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Fix spelling and translate offline with one click</title>
-	<meta name="description" content="Select any text where you write to correct it, translate it, or hear it read aloud offline.">
+	<title>Accessibility tool to read, write and dictate more easily</title>
+	<meta name="description" content="Accessibility assistant for dyslexia support, low vision and everyday writing. Dictate text, listen to articles read aloud, fix spelling, translate and listen to text in images right in your browser.">
 	<meta property="og:image" content="https://libandreas.github.io/spell-check/favicon-7.webp">
 	<link rel="stylesheet" href="web/styles.css">
 	<link rel="icon" href="favicon-7.webp" type="image/webp">
@@ -17,7 +17,8 @@
 </head>
 
 <body class="product-theme-page">
-	<nav class="top-nav">
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<nav class="top-nav" aria-label="Primary navigation">
 		<div class="nav-content">
 			<div class="nav-left">
 				<a href="./" class="nav-logo">
@@ -38,30 +39,31 @@
 					<a href="https://libandreas.github.io/astra-dictate/"><strong>Dictate from Mobile</strong></a>
 				</div>
 				<a href="https://andreaspa.gumroad.com/l/spell-check" class="nav-link" target="_blank" rel="noopener noreferrer">Pricing</a>
+				<a href="https://ceres-assistant.com/web/partner-tools.php" class="nav-link">Partner Tools</a>
 				<a href="https://ceres-assistant.com/web/login.php" class="nav-link muted-auth">Login</a>
 			</div>
 		</div>
 	</nav>
 	<script src="./web/header.js"></script>
 
-	<main class="product-page">
+	<main class="product-page" id="main-content" tabindex="-1">
 		<div class="product-shell">
 			<section class="product-intro-simple">
 				<div class="product-intro-simple-logo">
 					<img src="favicon-7.webp" alt="">
 				</div>
-				<h1 class="product-intro-simple-title">Fix spelling and translate offline with one click</h1>
-				<p class="product-intro-simple-description">Select any text where you write to correct it, translate it, or hear it read aloud offline.</p>
+				<h1 class="product-intro-simple-title">Read, write and communicate more easily</h1>
+				<p class="product-intro-simple-description">Dictate instead of typing, listen to what you read, fix spelling mistakes and translate text right inside your browser.</p>
 				<div class="product-intro-simple-actions">
 					<div class="product-install-options">
 						<div class="product-install-option">
-							<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" class="pricing-cta" target="_blank" rel="noopener"><img src="https://www.google.com/chrome/static/images/chrome-logo-m100.svg" alt=""> Install extension</a>
+							<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" class="pricing-cta" target="_blank" rel="noopener noreferrer"><img src="https://www.google.com/chrome/static/images/chrome-logo-m100.svg" alt=""> Install extension</a>
 							<span class="download-with-icons product-intro-simple-platforms">
 								<span class="download-icons">
-									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener" aria-label="Chrome" title="Chrome"><img src="https://www.google.com/chrome/static/images/chrome-logo-m100.svg" alt="Chrome"></a>
-									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener" aria-label="Edge" title="Edge"><img src="https://img.icons8.com/color/48/ms-edge-new.png" alt="Edge"></a>
-									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener" aria-label="Brave" title="Brave"><img src="https://cdn.simpleicons.org/brave/FB542B" alt="Brave"></a>
-									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener" aria-label="Opera" title="Opera"><img src="https://cdn.simpleicons.org/opera/FF1B2D" alt="Opera"></a>
+									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener noreferrer" aria-label="Install on Chrome" title="Chrome"><img src="https://www.google.com/chrome/static/images/chrome-logo-m100.svg" alt="Chrome"></a>
+									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener noreferrer" aria-label="Install on Edge" title="Edge"><img src="https://img.icons8.com/color/48/ms-edge-new.png" alt="Edge"></a>
+									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener noreferrer" aria-label="Install on Brave" title="Brave"><img src="https://cdn.simpleicons.org/brave/FB542B" alt="Brave"></a>
+									<a href="https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd" target="_blank" rel="noopener noreferrer" aria-label="Install on Opera" title="Opera"><img src="https://cdn.simpleicons.org/opera/FF1B2D" alt="Opera"></a>
 								</span>
 							</span>
 						</div>
@@ -77,17 +79,84 @@
 						</div>
 					</div>
 				</div>
-				<div class="browser-language">
+				<nav class="browser-language" aria-label="Language selection">
 					<span>Select language:</span>
 					<a href="./" hreflang="en" aria-current="page"><img src="https://flagcdn.com/24x18/gb.png" alt="" width="24" height="18"> English</a>
 					<a href="index-el.html" hreflang="el"><img src="https://flagcdn.com/24x18/gr.png" alt="" width="24" height="18"> Greek</a>
+				</nav>
+			</section>
+
+			<section class="product-section product-audience-section" id="accessibility">
+				<div class="product-audience-intro">
+					<h2 class="product-section-title">Designed for different needs</h2>
+					<p>Everyone deserves an easier way to read, write and understand text on the web.</p>
+				</div>
+				<div class="product-needs-grid">
+					<article class="spell-profession">
+						<h3><span aria-hidden="true">🎙️</span> Difficulty typing</h3>
+						<p>Speak naturally and turn your words into text in any input field.</p>
+					</article>
+					<article class="spell-profession">
+						<h3><span aria-hidden="true">🔊</span> Difficulty reading or eye strain</h3>
+						<p>Listen to articles, emails and long passages instead of reading them on screen.</p>
+					</article>
+					<article class="spell-profession">
+						<h3><span aria-hidden="true">🍃</span> Dyslexia and spelling difficulties</h3>
+						<p>Fix typos and missing accents in one click, with every change clearly highlighted.</p>
+					</article>
+					<article class="spell-profession">
+						<h3><span aria-hidden="true">👁️</span> Low vision</h3>
+						<p>Hear selected text read aloud and work with words trapped inside images, videos or desktop windows.</p>
+					</article>
+					<article class="spell-profession">
+						<h3><span aria-hidden="true">🌐</span> Language barriers</h3>
+						<p>Translate right inside the field you are using, or listen to foreign text in your own language.</p>
+					</article>
+				</div>
+			</section>
+
+			<section class="product-section product-audience-section" id="dictate">
+				<div class="product-audience-intro">
+					<h2 class="product-section-title"><span aria-hidden="true">🎙️</span> Write with your voice</h2>
+					<p>Speak naturally instead of typing in emails, messages, forms or documents. Click Dictate, speak in your chosen language and click Stop / Accept to insert the text, or press Escape to cancel.</p>
+				</div>
+				<div class="product-audience-grid product-audience-grid-single">
+					<article class="product-audience-item">
+						<h3>In your language</h3>
+						<div class="product-audience-icon" aria-hidden="true">🗣️</div>
+						<p>Dictation follows the language you select in settings, so you can switch smoothly between everyday writing tasks.</p>
+					</article>
+					<article class="product-audience-item">
+						<h3>Always under your control</h3>
+						<div class="product-audience-icon" aria-hidden="true">🔒</div>
+						<p>The microphone turns on only when you start dictating and stops when you finish. Uses Chrome’s speech recognition, which may require an internet connection.</p>
+					</article>
+				</div>
+			</section>
+
+			<section class="product-section product-audience-section" id="read-aloud">
+				<div class="product-audience-intro">
+					<h2 class="product-section-title"><span aria-hidden="true">🔊</span> Listen to any text</h2>
+					<p>Listen to articles, emails or translated passages without copying text into another tool.</p>
+				</div>
+				<div class="product-audience-grid product-audience-grid-single">
+					<article class="product-audience-item">
+						<h3>Articles and mixed text</h3>
+						<div class="product-audience-icon" aria-hidden="true">📖</div>
+						<p>Select any passage and click Listen. Text that mixes English and Greek plays smoothly without switching voices manually.</p>
+					</article>
+					<article class="product-audience-item">
+						<h3>Foreign text in your language</h3>
+						<div class="product-audience-icon" aria-hidden="true">🎧</div>
+						<p>Choose Listen in… to hear foreign text translated and read aloud in your preferred language. Speech runs locally on your device.</p>
+					</article>
 				</div>
 			</section>
 
 			<section class="product-section product-audience-section" id="spell-check">
 				<div class="product-audience-intro">
-					<h2 class="product-section-title"><span aria-hidden="true">🍃</span> One-Click Spelling Correction</h2>
-					<p>Select a word or an entire paragraph in an email, message, document or form and click Spell Check. Corrections appear right in your text, with each change highlighted.</p>
+					<h2 class="product-section-title"><span aria-hidden="true">🍃</span> Write with confidence</h2>
+					<p>Select a word or a whole paragraph and fix spelling with one click inside the same field. Every change is highlighted so you can see what changed right away.</p>
 				</div>
 				<div class="spell-comparison">
 					<div>
@@ -104,7 +173,7 @@
 					<article class="product-audience-item">
 						<h3>Context-aware fixes in English and Greek</h3>
 						<div class="product-audience-icon" aria-hidden="true">✍️</div>
-						<p>Check mixed English and Greek even within the same sentence. Fix missing Greek accents, separate joined words, reconnect split words and capitalize sentence openings.</p>
+						<p>Check mixed text in the same sentence. Restore missing Greek accents, separate joined words, reconnect split words and capitalize sentence openings.</p>
 					</article>
 					<article class="product-audience-item">
 						<h3>11 languages offline on your device</h3>
@@ -116,79 +185,78 @@
 
 			<section class="product-section product-audience-section" id="translate">
 				<div class="product-audience-intro">
-					<h2 class="product-section-title"><span aria-hidden="true">🌍</span> Translation Where You Write</h2>
+					<h2 class="product-section-title"><span aria-hidden="true">🌐</span> Understand other languages</h2>
 					<p>Translate a draft inside the text box you are working in, without switching tabs.</p>
 				</div>
 				<div class="product-audience-grid product-audience-grid-single">
 					<article class="product-audience-item">
 						<h3>Reply without leaving the field</h3>
 						<div class="product-audience-icon" aria-hidden="true">💬</div>
-						<p>Write an email or support reply in your language, select it and click Translate. The translation replaces your text directly in the same field.</p>
+						<p>Write in your language, select the text and click Translate to replace it directly in place.</p>
 					</article>
 					<article class="product-audience-item">
 						<h3>Runs locally in your browser</h3>
-						<div class="product-audience-icon" aria-hidden="true">🔒</div>
+						<div class="product-audience-icon" aria-hidden="true">💻</div>
 						<p>Uses your browser’s built-in translator on your device, working offline for supported language pairs.</p>
-					</article>
-				</div>
-			</section>
-
-			<section class="product-section product-audience-section" id="read-aloud">
-				<div class="product-audience-intro">
-					<h2 class="product-section-title"><span aria-hidden="true">🗣️</span> Reading Aloud in Your Language</h2>
-					<p>Listen to articles, emails or translated passages without copying text into another tool.</p>
-				</div>
-				<div class="product-audience-grid product-audience-grid-single">
-					<article class="product-audience-item">
-						<h3>Listen to articles and mixed text</h3>
-						<div class="product-audience-icon" aria-hidden="true">🔊</div>
-						<p>Select any passage and click Listen to hear it read aloud. Passages that mix English and Greek play smoothly without switching voices manually.</p>
-					</article>
-					<article class="product-audience-item">
-						<h3>Hear foreign text in your language</h3>
-						<div class="product-audience-icon" aria-hidden="true">🎧</div>
-						<p>Select text in another language and choose Listen in… to hear it translated and read aloud in your preferred language.</p>
 					</article>
 				</div>
 			</section>
 
 			<section class="product-section product-audience-section" id="ocr">
 				<div class="product-audience-intro">
-					<h2 class="product-section-title"><span aria-hidden="true">🖼️</span> Copy Text from Images, Videos and Any Window</h2>
-					<p>Grab text from places you can’t highlight, offline across 15 languages, and paste it wherever you need.</p>
+					<h2 class="product-section-title"><span aria-hidden="true">🖼️</span> Listen to text in images</h2>
+					<p>Don’t let words in photos, screenshots, scanned documents or paused videos stay out of reach. Recognition runs locally across 15 languages, even offline, so you can listen to, translate or copy the text right away.</p>
 				</div>
 				<div class="product-audience-grid product-audience-grid-single">
 					<article class="product-audience-item">
 						<h3>From photos and paused videos</h3>
 						<div class="product-audience-icon" aria-hidden="true">📷</div>
-						<p>Grab a tracking number from an image or a line of code from a paused video. Click Extract text from tab and drag over the words.</p>
+						<p>Click Extract text from this page and drag over the words you need. Read them aloud, translate them or copy them without retyping.</p>
 					</article>
 					<article class="product-audience-item">
 						<h3>From any desktop window</h3>
 						<div class="product-audience-icon" aria-hidden="true">🖥️</div>
-						<p>Need to look up an error message you cannot highlight? Click Extract text from desktop, pick the window and drag over the text.</p>
+						<p>Click Extract text from desktop, pick the window and drag over an error message or document you cannot highlight.</p>
 					</article>
 				</div>
 			</section>
 
-			<section class="product-section product-audience-section" id="use-cases">
+			<section class="product-section product-audience-section" id="who-can-benefit">
 				<div class="product-audience-intro">
-					<h2 class="product-section-title">Everyday Ways to Use It</h2>
+					<h2 class="product-section-title">Who can benefit?</h2>
 				</div>
 				<div class="spell-professions-grid">
-					<article class="spell-profession"><h3>Customer support</h3><p>Check spelling in replies and translate messages directly inside helpdesk or email fields.</p></article>
-					<article class="spell-profession"><h3>Everyday emails</h3><p>Fix typos, missing accents and joined words with one click before hitting send.</p></article>
-					<article class="spell-profession"><h3>Reading &amp; research</h3><p>Select long articles in another language and listen to them in your own language.</p></article>
-					<article class="spell-profession"><h3>Orders &amp; shipping</h3><p>Copy tracking numbers or invoice codes from photos without typing them by hand.</p></article>
-					<article class="spell-profession"><h3>Troubleshooting</h3><p>Capture error dialogs from desktop apps and paste them straight into search.</p></article>
-					<article class="spell-profession"><h3>Bilingual writing</h3><p>Check and listen to paragraphs that switch between English and Greek in one pass.</p></article>
+					<article class="spell-profession">
+						<h3>People with dyslexia</h3>
+						<p>Fix spelling with clear highlights and listen to text without visual fatigue.</p>
+					</article>
+					<article class="spell-profession">
+						<h3>People with low vision</h3>
+						<p>Listen to selected passages and hear text trapped inside images, videos or desktop windows.</p>
+					</article>
+					<article class="spell-profession">
+						<h3>People with motor difficulties</h3>
+						<p>Write messages, emails and forms using your voice instead of typing.</p>
+					</article>
+					<article class="spell-profession">
+						<h3>Students and researchers</h3>
+						<p>Study long articles, foreign-language sources and notes more comfortably.</p>
+					</article>
+					<article class="spell-profession">
+						<h3>Older adults</h3>
+						<p>Read and write with less effort inside the browser without switching between tools.</p>
+					</article>
+					<article class="spell-profession">
+						<h3>Bilingual writers and learners</h3>
+						<p>Check spelling, translate and listen smoothly across English, Greek and other languages.</p>
+					</article>
 				</div>
 			</section>
 
 			<section class="product-section product-audience-section" id="technology">
 				<div class="product-audience-intro">
-					<h2 class="product-section-title"><span aria-hidden="true">🧠</span> Our Technology</h2>
-					<p>Our proprietary spelling and speech engines run right on your device. No account, no cloud uploads, and no API key to set up.</p>
+					<h2 class="product-section-title"><span aria-hidden="true">🧠</span> Built for privacy and simplicity</h2>
+					<p>Our spelling engine, speech synthesis, OCR and supported browser translation pairs run right on your device, with no account and no API key to set up. Dictation uses Chrome’s built-in speech recognition when you start it, which may require an internet connection.</p>
 				</div>
 			</section>
 		</div>
@@ -221,7 +289,7 @@
 	            <a href="./web/privacy-policy.html">Speak Leaf privacy policy</a>
 	            <a href="https://libandreas.github.io/astra-talk/web/privacy-policy.html">Astra Talk privacy policy</a>
 	            <a href="https://libandreas.github.io/astra-dictate/web/privacy-policy.html">Astra Dictate privacy policy</a>
-	            <a target="_blank" href="./LICENSE.html">Terms of use</a>
+	            <a target="_blank" rel="noopener noreferrer" href="./LICENSE.html">Terms of use</a>
 	        </div>
 
 	        <div class="footer-section">
@@ -241,8 +309,8 @@
 	        <p>&copy; 2026 Andreas Express. All rights reserved.</p>
 	        <div class="social-links" style="display:flex;align-items:center;gap:0.75rem;">
 	            <span title="YouTube"><img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=64" alt="YouTube" style="width:20px;height:20px;display:block;"></span>
-	            <a href="https://www.linkedin.com/in/andreas-voukelatos-678758120/" target="_blank" rel="noopener noreferrer" title="LinkedIn"><img src="https://www.google.com/s2/favicons?domain=linkedin.com&sz=64" alt="LinkedIn" style="width:20px;height:20px;display:block;"></a>
-	            <a href="https://github.com/libandreas" target="_blank" rel="noopener noreferrer" title="GitHub"><img src="https://www.google.com/s2/favicons?domain=github.com&sz=64" alt="GitHub" style="width:20px;height:20px;display:block;"></a>
+	            <a href="https://www.linkedin.com/in/andreas-voukelatos-678758120/" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn"><img src="https://www.google.com/s2/favicons?domain=linkedin.com&sz=64" alt="" style="width:20px;height:20px;display:block;"></a>
+	            <a href="https://github.com/libandreas" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub"><img src="https://www.google.com/s2/favicons?domain=github.com&sz=64" alt="" style="width:20px;height:20px;display:block;"></a>
 	        </div>
 	    </div>
 	</footer>

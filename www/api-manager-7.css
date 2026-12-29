@@ -1,3 +1,52 @@
+.setup-body {
+	margin: 0;
+	background: #1e1e23;
+	font: 16px Arial, sans-serif;
+}
+
+.setup-body .custom-api-box {
+	box-sizing: border-box;
+	min-height: 100vh;
+	padding: 40px 20px;
+}
+
+.setup-body .settings-section.setup-container {
+	max-width: 1024px;
+	text-align: center;
+	margin: auto;
+}
+
+.setup-icon {
+	font-size: 2em;
+	margin-bottom: 20px;
+}
+
+.setup-description {
+	font-size: 14.75pt;
+}
+
+.setup-button-row {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+.setup-body .setup-btn {
+	background: rgb(7 7 8 / 78%);
+	color: white;
+	height: 50px;
+	border: 1px solid white;
+	padding: 0 14px;
+	border-radius: 10px;
+	font: inherit;
+	cursor: pointer;
+}
+
+.setup-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
 #settingsdiv {
 	display: block;
 	position: relative;

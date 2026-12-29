@@ -3,6 +3,81 @@
 let capturing = false;
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+	if (message.type !== 'dictation-permission-state' || sender.tab || sender.id !== chrome.runtime.id) return false;
+	navigator.permissions.query({ name: 'microphone' }).then(
+		permission => respond({ state: permission.state }),
+		error => respond({ error: `${error.name}: ${error.message}` })
+	);
+	return true;
+});
+
+let activeDictationPort = null;
+chrome.runtime.onConnect.addListener(port => {
+	if (port.name !== 'dictate' || port.sender?.id !== chrome.runtime.id || !port.sender.tab) return;
+	if (activeDictationPort) {
+		port.postMessage({ errorKey: 'speechBusy' });
+		return;
+	}
+	activeDictationPort = port;
+	let recognition;
+	let stream;
+	let stopTimer;
+	let endTimer;
+	let text = '';
+	function finish(result) {
+		if (activeDictationPort !== port) return;
+		activeDictationPort = null;
+		clearTimeout(stopTimer);
+		clearTimeout(endTimer);
+		stream?.getTracks().forEach(track => track.stop());
+		if (recognition) {
+			recognition.onend = recognition.onerror = recognition.onstart = null;
+			if (!result || result.error || result.errorKey) recognition.abort();
+		}
+		if (result) port.postMessage(result);
+	}
+	port.onDisconnect.addListener(() => finish());
+	port.onMessage.addListener(async message => {
+		if (activeDictationPort !== port) return;
+		if (message.type === 'stop') {
+			if (!recognition || stopTimer) return;
+			stopTimer = setTimeout(() => {
+				try {
+					recognition.stop();
+					endTimer = setTimeout(() => finish({ errorKey: 'speechTimeout' }), 15000);
+				} catch (error) {
+					finish({ error: error.message });
+				}
+			}, 800);
+			return;
+		}
+		if (message.type !== 'start' || recognition) return;
+		try {
+			const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+			if (!Recognition) return finish({ errorKey: 'speechUnavailable' });
+			recognition = new Recognition();
+			recognition.lang = message.language;
+			recognition.continuous = true;
+			stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			if (activeDictationPort !== port) {
+				stream.getTracks().forEach(track => track.stop());
+				return;
+			}
+			recognition.onstart = () => port.postMessage({ started: true });
+			recognition.onresult = event => {
+				text = Array.from(event.results).filter(result => result.isFinal)
+					.map(result => result[0].transcript).join(' ').trim();
+			};
+			recognition.onerror = event => finish({ error: event.error });
+			recognition.onend = () => finish(text ? { text } : { errorKey: 'speechEmpty' });
+			recognition.start(stream.getAudioTracks()[0]);
+		} catch (error) {
+			finish({ error: `${error.name}: ${error.message}` });
+		}
+	});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
 	if (message.type !== 'start-ocr' || sender.url !== chrome.runtime.getURL('www/index.html')) return;
 	if (capturing) {
 		respond({ error: 'A capture is already in progress.' });

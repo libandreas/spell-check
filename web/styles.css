@@ -524,8 +524,34 @@ footer {
 	object-fit: contain;
 }
 
+.skip-link {
+	position: fixed;
+	top: -100%;
+	left: 1rem;
+	z-index: 2000;
+	padding: 0.75rem 1.25rem;
+	background: var(--button-bg);
+	color: var(--button-text);
+	border-radius: 8px;
+	text-decoration: none;
+	font-weight: 700;
+}
+
+.skip-link:focus {
+	top: 1rem;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+main[tabindex]:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 3px;
+}
+
 .product-intro-simple-title {
 	margin: 0 0 14px;
+	font-size: clamp(2.1rem, 3.6vw, 3.1rem);
 	font-weight: 400;
 	line-height: 1.16;
 }
@@ -589,6 +615,11 @@ footer {
 
 .product-section {
 	margin-top: 40px;
+	scroll-margin-top: 90px;
+}
+
+#main-content {
+	scroll-margin-top: 90px;
 }
 
 .product-section-title {
@@ -652,13 +683,27 @@ footer {
 	overflow-wrap: anywhere;
 }
 
+.product-needs-grid {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 24px;
+	margin-top: 28px;
+	text-align: center;
+}
+
+.product-needs-grid .spell-profession {
+	flex: 1 1 280px;
+	max-width: 360px;
+	box-sizing: border-box;
+}
+
 .spell-professions-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 24px;
 	margin-top: 28px;
 	text-align: center;
-	font-style: italic;
 }
 
 .spell-profession {
@@ -817,6 +862,17 @@ footer {
 	.spell-professions-grid {
 		grid-template-columns: 1fr;
 		gap: 1.15rem;
+	}
+
+	.product-needs-grid {
+		flex-direction: column;
+		gap: 1.15rem;
+	}
+
+	.product-needs-grid .spell-profession {
+		flex: none;
+		max-width: none;
+		width: 100%;
 	}
 
 	.spell-profession {
