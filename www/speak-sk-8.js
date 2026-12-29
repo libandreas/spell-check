@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	async function resolveBrowserSpeechLocale() {
 		try {
-			return normalizeBrowserSpeechLocale(localStorage.getItem('speak-leaf:.skia/language.txt'));
+			return normalizeBrowserSpeechLocale(localStorage.getItem('.skia/language.txt'));
 		} catch (error) {
 			console.warn(`[Speech] ${error.stack || error}`);
 		}

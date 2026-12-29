@@ -379,7 +379,7 @@ function closeAllModalsAndResetButtons() {
 }
 
 // Voice input language
-const DEFAULT_LANGUAGE_STORAGE_KEY = 'speak-leaf:.skia/language.txt';
+const DEFAULT_LANGUAGE_STORAGE_KEY = '.skia/language.txt';
 async function initializeDefaultLanguageSetting() {
 	const chatLanguageSelect = document.getElementById('chat-language');
 	if (!chatLanguageSelect) {

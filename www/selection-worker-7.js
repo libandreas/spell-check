@@ -240,7 +240,7 @@ async function updateInterfaceLanguage() {
 		createContextMenus()
 	]);
 }
-const PHONE_PAIRED_STORAGE_KEY = 'speak-leaf:phone-paired';
+const PHONE_PAIRED_STORAGE_KEY = 'phone-paired';
 async function restorePhonePeerIfPaired() {
 	try {
 		const data = await chrome.storage.local.get(PHONE_PAIRED_STORAGE_KEY);

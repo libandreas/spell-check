@@ -160,10 +160,10 @@ if (!isExtensionContext) {
 		return window.localStorage;
 	};
 	window.getStorageData = function getStorageData(key) {
-		return localStorage.getItem('speak-leaf:' + key);
+		return localStorage.getItem(key);
 	};
 	window.setStorageData = function setStorageData(key, value) {
-		localStorage.setItem('speak-leaf:' + key, value);
+		localStorage.setItem(key, value);
 	};
 }
 

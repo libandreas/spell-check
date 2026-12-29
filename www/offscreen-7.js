@@ -2,8 +2,8 @@
 
 let capturing = false;
 
-const PHONE_MIC_PEER_KEY = 'speak-leaf:ext-phone-mic-peer-id';
-const MIC_SOURCE_KEY = 'speak-leaf:mic-source';
+const PHONE_MIC_PEER_KEY = 'ext-phone-mic-peer-id';
+const MIC_SOURCE_KEY = 'mic-source';
 const phoneHost = {
 	peer: null,
 	peerId: '',

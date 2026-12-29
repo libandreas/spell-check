@@ -279,7 +279,7 @@ function getPrimaryLanguageCode(languageCode) {
 async function getUserPreferredLanguage() {
 	let userLanguage = 'en-US';
 	try {
-		const chatLanguage = localStorage.getItem('speak-leaf:.skia/language.txt');
+		const chatLanguage = localStorage.getItem('.skia/language.txt');
 
 		if (chatLanguage && chatLanguage !== 'auto') {
 			userLanguage = chatLanguage;

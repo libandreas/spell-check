@@ -6,7 +6,7 @@ const manualPairing = desktopPage && DESKTOP_MANUAL_PAIRING;
 async function loadLocalPeerId() {
 	if (!navigator.locks) throw new Error('Device pairing requires Web Locks in a secure browser connection.');
 	return navigator.locks.request('dictate-peer-identity', () => {
-		const key = desktopPage ? 'dictate-peer-id' : 'speak-leaf:.skia/host-peer-id.txt';
+		const key = desktopPage ? 'dictate-peer-id' : '.skia/host-peer-id.txt';
 		const stored = localStorage.getItem(key);
 		if (stored) return stored;
 		const id = crypto.randomUUID();
