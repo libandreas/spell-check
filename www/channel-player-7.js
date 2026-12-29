@@ -10,9 +10,14 @@ function syncComputerAudioControls() {
 	computerAudioPlayer.muted = channelPlayer.paused || channelPlayer.muted;
 	computerAudioPlayer.volume = channelPlayer.volume;
 }
+function updateAudioControlsTitle(title) {
+	if ('mediaSession' in navigator && navigator.mediaSession.metadata) {
+		navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Speak Leaf' });
+	}
+}
 channelPlayer.addEventListener('volumechange', syncComputerAudioControls);
 
-function startAudioControls() {
+function startAudioControls(title = 'Connected to computer') {
 	const listeners = new AbortController();
 	const options = { signal: listeners.signal };
 	channelPaused = false;
@@ -223,7 +228,7 @@ function startAudioControls() {
 
 	if ('mediaSession' in navigator) {
 		const session = navigator.mediaSession;
-		session.metadata = new MediaMetadata({ title: 'Computer audio', artist: 'Speak Leaf' });
+		session.metadata = new MediaMetadata({ title, artist: 'Speak Leaf' });
 		session.setActionHandler('play', () => startChannelAudio().catch(error => trigger_warning(error.message)));
 		session.setActionHandler('pause', () => channelPlayer.pause());
 		channelPlayer.addEventListener('playing', () => { session.playbackState = 'playing'; }, options);

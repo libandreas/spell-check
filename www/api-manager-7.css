@@ -66,10 +66,12 @@
 	max-width: 360px;
 }
 
-.setup-body .setup-copy-btn {
-	flex: none;
+.setup-link-row .api-input {
+	flex: 1;
+	min-width: 0;
 	height: 36px;
-	padding: 0 12px;
+	margin: 0;
+	box-sizing: border-box;
 }
 
 .setup-icon {
@@ -104,6 +106,13 @@
 	border-radius: 10px;
 	font: inherit;
 	cursor: pointer;
+}
+
+.setup-body .setup-copy-btn {
+	flex: none;
+	height: 36px;
+	padding: 0 12px;
+	margin: 0;
 }
 
 .setup-btn:disabled {

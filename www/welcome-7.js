@@ -486,8 +486,9 @@ function logAudio(message, warning = false) {
 let incomingShareId = null;
 function endIncomingShare() {
 	incomingShareId = null;
-	stopAudioControls?.();
 	stopIncomingAudio();
+	if (activeConnection?.open) updateAudioControlsTitle?.('Connected to computer');
+	else stopAudioControls?.();
 }
 
 function stopIncomingAudio() {
@@ -685,7 +686,7 @@ if (!desktopPage) {
 	}
 
 	async function sendPhoneMic(state) {
-		if (!state.allowed || !state.wanted || state.request || document.hidden) return;
+		if (!state.allowed || !state.wanted || state.request) return;
 		const request = state.request = state.wanted;
 		try {
 			if (dictation.getAttribute('aria-pressed') === 'true') throw new Error('Finish dictating before sharing your microphone.');
@@ -693,7 +694,7 @@ if (!desktopPage) {
 			const stream = await navigator.mediaDevices.getUserMedia({
 				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
 			});
-			if (phoneMic !== state || state.request !== request || document.hidden || !state.connection.open) {
+			if (phoneMic !== state || state.request !== request || !state.connection.open) {
 				stream.getTracks().forEach(track => track.stop());
 				return;
 			}
@@ -746,12 +747,6 @@ if (!desktopPage) {
 	});
 
 	window.addEventListener('pagehide', stopPhoneMic);
-	document.addEventListener('visibilitychange', () => {
-		if (document.hidden && phoneMic) {
-			releaseStream(phoneMic);
-			if (phoneMic.allowed) note.textContent = 'Microphone paused while the page is hidden.';
-		}
-	});
 
 	handleMicRequest = (connection, packet) => {
 		rememberPeerTarget(connection.peer, 'extension');
@@ -805,10 +800,12 @@ function selectConnection(connection) {
 		else {
 			stopPhoneMic();
 			endIncomingShare();
+			if (!connection) stopAudioControls?.();
 			for (const delivery of pendingDeliveries.values()) delivery.reject(new Error('Delivery not confirmed.'));
 		}
 	}
 	if (connection) {
+		if (!desktopPage && supportsMedia && !stopAudioControls) startAudioControls('Connected to computer');
 		invitedComputer = null;
 		phoneAttempt = 0;
 		triedComputers.clear();
@@ -1093,7 +1090,8 @@ async function connectComputer(id, automatic, incoming = null) {
 				}
 				if (packet?.type === 'forward-audio-started' && packet.shareId) {
 					incomingShareId = packet.shareId;
-					if (supportsMedia && !stopAudioControls) startAudioControls();
+					if (supportsMedia && !stopAudioControls) startAudioControls('Computer audio');
+					else updateAudioControlsTitle?.('Computer audio');
 					return;
 				}
 				if (packet?.type === 'forward-audio-stopped' && packet.shareId === incomingShareId) {
@@ -1257,6 +1255,7 @@ loadLocalPeerId().then(async id => {
 			else {
 				stopPhoneMic();
 				endIncomingShare();
+				stopAudioControls?.();
 			}
 		} finally {
 			computerPeer?.destroy();
