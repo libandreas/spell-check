@@ -15,19 +15,21 @@ async function ensureToolsDocument(trace) {
 		trace?.('creating www/offscreen-7.html');
 		creatingDocument = chrome.offscreen.createDocument({
 			url: 'www/offscreen-7.html',
-			reasons: ['DISPLAY_MEDIA', 'USER_MEDIA', 'WORKERS', 'DOM_PARSER', 'CLIPBOARD'],
-			justification: 'Use the microphone for dictation, capture screens for OCR, copy text and check spelling.'
+			reasons: ['DISPLAY_MEDIA', 'USER_MEDIA', 'WEB_RTC', 'WORKERS', 'DOM_PARSER', 'CLIPBOARD'],
+			justification: 'Use the microphone or a paired phone microphone for dictation, capture screens for OCR and check spelling.'
 		}).finally(() => { creatingDocument = null; });
 	}
 	return creatingDocument;
 }
 
-async function prepareDictation(sourceTabId) {
+async function prepareDictation(sourceTabId, forceSetup = false) {
 	await ensureToolsDocument();
-	const query = { type: 'dictation-permission-state', target: 'offscreen' };
-	const permission = await chrome.runtime.sendMessage(query);
-	if (permission.error) throw new Error(permission.error);
-	if (permission.state === 'granted') return { success: true };
+	const query = { type: 'dictation-ready-state', target: 'offscreen' };
+	if (!forceSetup) {
+		const state = await chrome.runtime.sendMessage(query);
+		if (state.error) throw new Error(state.error);
+		if (state.ready) return { success: true };
+	}
 
 	const settings = await chrome.storage.sync.get(languageKey);
 	const setupPath = interfaceLanguage(settings[languageKey]) === 'el' ? 'www/setup-7-el.html' : 'www/setup-7.html';
@@ -41,20 +43,30 @@ async function prepareDictation(sourceTabId) {
 		function onRemoved(tabId) {
 			if (tabId === setup.id || tabId === sourceTabId) finish(tabId === setup.id);
 		}
-		const timer = setTimeout(() => finish(false), 120000);
+		const timer = setTimeout(() => finish(false), 180000);
 		chrome.tabs.onRemoved.addListener(onRemoved);
 	});
 	if (!closed) return { cancelled: true };
 	const current = await chrome.runtime.sendMessage(query);
 	if (current.error) throw new Error(current.error);
-	if (current.state !== 'granted' || !(await chrome.tabs.get(sourceTabId)).active) return { cancelled: true };
+	if (!current.ready || !(await chrome.tabs.get(sourceTabId)).active) return { cancelled: true };
 	return { success: true };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
 	if (sender.id !== chrome.runtime.id) return false;
 	if (message.type === 'prepare-dictation' && sender.tab) {
-		prepareDictation(sender.tab.id).then(respond, error => respond({ error: error.message }));
+		prepareDictation(sender.tab.id, message.forceSetup === true).then(respond, error => respond({ error: error.message }));
+		return true;
+	}
+	if (message.type === 'prepare-phone-mic') {
+		ensureToolsDocument().then(() => chrome.runtime.sendMessage({ type: 'phone-mic-init', target: 'offscreen' }))
+			.then(respond, error => respond({ error: error.message }));
+		return true;
+	}
+	if (message.type === 'disconnect-phone-mic') {
+		ensureToolsDocument().then(() => chrome.runtime.sendMessage({ type: 'phone-mic-disconnect', target: 'offscreen' }))
+			.then(respond, error => respond({ error: error.message }));
 		return true;
 	}
 	if (message.type !== 'prepare-ocr') return false;

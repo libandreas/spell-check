@@ -2,13 +2,357 @@
 
 let capturing = false;
 
+const PHONE_MIC_PEER_KEY = 'speak-leaf:ext-phone-mic-peer-id';
+const phoneHost = {
+	peer: null,
+	peerId: '',
+	starting: null,
+	connection: null,
+	sessionId: '',
+	allowed: false,
+	error: '',
+	heartbeat: null,
+	activeRequest: null,
+	pendingStream: null
+};
+
+function phoneMicStatusPayload() {
+	return {
+		peerId: phoneHost.peerId,
+		connected: Boolean(phoneHost.connection?.open),
+		allowed: Boolean(phoneHost.connection?.open && phoneHost.allowed),
+		error: phoneHost.error
+	};
+}
+
+function broadcastPhoneMicStatus() {
+	chrome.runtime.sendMessage({ type: 'phone-mic-status', ...phoneMicStatusPayload() }).catch(() => {});
+}
+
+function sendPhoneMicHeartbeat() {
+	if (!phoneHost.connection?.open || !phoneHost.sessionId) return;
+	phoneHost.connection.send({
+		type: 'mobile-mic-request',
+		id: phoneHost.sessionId,
+		enabled: true,
+		request: phoneHost.activeRequest || null
+	});
+}
+
+function clearPhoneConnection(expected = null) {
+	if (expected && phoneHost.connection !== expected) return;
+	clearInterval(phoneHost.heartbeat);
+	phoneHost.heartbeat = null;
+	const conn = phoneHost.connection;
+	phoneHost.connection = null;
+	phoneHost.sessionId = '';
+	phoneHost.allowed = false;
+	phoneHost.activeRequest = null;
+	if (phoneHost.pendingStream) {
+		const pending = phoneHost.pendingStream;
+		phoneHost.pendingStream = null;
+		pending.reject(new Error('Phone microphone disconnected.'));
+	}
+	if (conn?.open) {
+		try { conn.send({ type: 'mobile-mic-request', id: '', enabled: false }); } catch (_) {}
+		try { conn.close(); } catch (_) {}
+	}
+	broadcastPhoneMicStatus();
+}
+
+function createPhonePeerConfig() {
+	const u17 = '000000002', u42 = '112584311';
+	const p23 = 'gxt35aPrO22WvT', p58 = 'ib8iowDWSh0CE=';
+	return {
+		debug: 0,
+		config: {
+			iceServers: [
+				{ urls: 'stun:stun.l.google.com:19302' },
+				{
+					urls: [
+						'turn:free.expressturn.com:3478?transport=udp',
+						'turn:free.expressturn.com:3478?transport=tcp'
+					],
+					username: u17 + u42,
+					credential: p23 + p58
+				}
+			]
+		}
+	};
+}
+
+function ensurePhonePeer() {
+	if (phoneHost.peer && !phoneHost.peer.destroyed) {
+		if (phoneHost.peer.disconnected) phoneHost.peer.reconnect();
+		if (phoneHost.peerId) return Promise.resolve(phoneMicStatusPayload());
+	}
+	if (phoneHost.starting) return phoneHost.starting;
+
+	phoneHost.starting = new Promise((resolve, reject) => {
+		if (typeof Peer !== 'function') {
+			reject(new Error('PeerJS is unavailable.'));
+			return;
+		}
+		let storedId = localStorage.getItem(PHONE_MIC_PEER_KEY);
+		if (!storedId) {
+			storedId = crypto.randomUUID();
+			localStorage.setItem(PHONE_MIC_PEER_KEY, storedId);
+		}
+		let settled = false;
+		const peer = new Peer(storedId, createPhonePeerConfig());
+		phoneHost.peer = peer;
+		phoneHost.error = '';
+
+		const openTimer = setTimeout(() => {
+			if (!settled) {
+				settled = true;
+				phoneHost.error = 'Could not connect to pairing server.';
+				broadcastPhoneMicStatus();
+				reject(new Error(phoneHost.error));
+			}
+		}, 15000);
+
+		peer.on('open', id => {
+			clearTimeout(openTimer);
+			phoneHost.peerId = id;
+			phoneHost.error = '';
+			broadcastPhoneMicStatus();
+			if (!settled) {
+				settled = true;
+				resolve(phoneMicStatusPayload());
+			}
+		});
+
+		peer.on('disconnected', () => {
+			if (phoneHost.peer === peer && !peer.destroyed) {
+				setTimeout(() => {
+					if (phoneHost.peer === peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+				}, 2000);
+			}
+		});
+
+		peer.on('error', error => {
+			clearTimeout(openTimer);
+			const detail = error?.message || String(error);
+			console.error(`[Phone Mic] peer-error | ${detail}`);
+			if (error?.type === 'unavailable-id') {
+				const freshId = crypto.randomUUID();
+				localStorage.setItem(PHONE_MIC_PEER_KEY, freshId);
+				peer.destroy();
+				if (phoneHost.peer === peer) {
+					phoneHost.peer = null;
+					phoneHost.peerId = '';
+				}
+			}
+			phoneHost.error = detail;
+			broadcastPhoneMicStatus();
+			if (!settled) {
+				settled = true;
+				reject(new Error(detail));
+			}
+		});
+
+		peer.on('connection', connection => {
+			connection.on('open', () => {
+				if (phoneHost.connection && phoneHost.connection !== connection) {
+					clearPhoneConnection(phoneHost.connection);
+				}
+				phoneHost.connection = connection;
+				phoneHost.sessionId = crypto.randomUUID();
+				phoneHost.allowed = false;
+				phoneHost.error = '';
+				connection.send({ type: 'connected', liveDictation: true, appendDictation: true, resumeProbe: true });
+				sendPhoneMicHeartbeat();
+				clearInterval(phoneHost.heartbeat);
+				phoneHost.heartbeat = setInterval(sendPhoneMicHeartbeat, 2000);
+				broadcastPhoneMicStatus();
+			});
+			connection.on('data', packet => {
+				if (connection !== phoneHost.connection) return;
+				if (packet?.type === 'resume-probe') {
+					connection.send({ type: 'resume-alive', id: packet.id });
+					return;
+				}
+				if (packet?.type === 'mobile-mic-permission' && packet.id === phoneHost.sessionId) {
+					phoneHost.allowed = packet.allowed === true;
+					phoneHost.error = packet.error ? String(packet.error) : '';
+					if (!phoneHost.allowed && phoneHost.pendingStream) {
+						const pending = phoneHost.pendingStream;
+						phoneHost.pendingStream = null;
+						pending.reject(new Error(phoneHost.error || 'Phone microphone permission was revoked.'));
+					}
+					broadcastPhoneMicStatus();
+				}
+			});
+			connection.on('close', () => clearPhoneConnection(connection));
+			connection.on('error', () => clearPhoneConnection(connection));
+		});
+
+		peer.on('call', call => {
+			const pending = phoneHost.pendingStream;
+			if (!pending || !phoneHost.connection?.open || call.peer !== phoneHost.connection.peer ||
+				call.metadata?.purpose !== 'mobile-mic' || call.metadata?.request !== pending.requestId) {
+				call.close();
+				return;
+			}
+			pending.call = call;
+			call.on('error', error => {
+				if (phoneHost.pendingStream === pending) {
+					phoneHost.pendingStream = null;
+					pending.reject(error instanceof Error ? error : new Error(String(error)));
+				}
+			});
+			call.on('close', () => {
+				if (phoneHost.pendingStream === pending) {
+					phoneHost.pendingStream = null;
+					pending.reject(new Error('Phone microphone call closed.'));
+				}
+			});
+			call.on('stream', media => {
+				if (phoneHost.pendingStream !== pending) return;
+				phoneHost.pendingStream = null;
+				pending.resolve({ call, media });
+			});
+			try {
+				call.answer();
+			} catch (error) {
+				if (phoneHost.pendingStream === pending) {
+					phoneHost.pendingStream = null;
+					pending.reject(error);
+				}
+			}
+		});
+	}).finally(() => {
+		phoneHost.starting = null;
+	});
+
+	return phoneHost.starting;
+}
+
+async function acquirePhoneAudioTrack(signal) {
+	if (!phoneHost.connection?.open || !phoneHost.allowed) {
+		throw new Error('Phone microphone is not ready.');
+	}
+	const requestId = crypto.randomUUID();
+	phoneHost.activeRequest = requestId;
+	const streamPromise = new Promise((resolve, reject) => {
+		const timer = setTimeout(() => {
+			if (phoneHost.pendingStream === pending) {
+				phoneHost.pendingStream = null;
+				reject(new Error('No audio received from phone microphone. Keep the phone screen open and try again.'));
+			}
+		}, 15000);
+		const pending = {
+			requestId,
+			call: null,
+			resolve(value) { clearTimeout(timer); resolve(value); },
+			reject(error) { clearTimeout(timer); reject(error); }
+		};
+		phoneHost.pendingStream = pending;
+		signal.addEventListener('abort', () => {
+			if (phoneHost.pendingStream === pending) {
+				phoneHost.pendingStream = null;
+				pending.call?.close();
+				pending.reject(new Error('Cancelled.'));
+			}
+		}, { once: true });
+	});
+	sendPhoneMicHeartbeat();
+
+	let call;
+	let player;
+	let context;
+	let source;
+	let destination;
+	const cleanup = () => {
+		if (phoneHost.activeRequest === requestId) {
+			phoneHost.activeRequest = null;
+			sendPhoneMicHeartbeat();
+		}
+		if (phoneHost.pendingStream?.requestId === requestId) {
+			phoneHost.pendingStream = null;
+		}
+		try { source?.disconnect(); } catch (_) {}
+		try { player?.pause(); } catch (_) {}
+		if (player) player.srcObject = null;
+		try { call?.close(); } catch (_) {}
+		try { destination?.stream?.getTracks().forEach(track => track.stop()); } catch (_) {}
+		context?.close().catch(() => {});
+	};
+
+	try {
+		const received = await streamPromise;
+		call = received.call;
+		if (signal.aborted) {
+			cleanup();
+			throw new Error('Cancelled.');
+		}
+		player = new Audio();
+		player.muted = true;
+		player.srcObject = received.media;
+		context = new AudioContext();
+		await Promise.all([player.play(), context.resume()]);
+		if (signal.aborted) {
+			cleanup();
+			throw new Error('Cancelled.');
+		}
+		source = context.createMediaStreamSource(received.media);
+		destination = context.createMediaStreamDestination();
+		source.connect(destination);
+		return { track: destination.stream.getAudioTracks()[0], cleanup };
+	} catch (error) {
+		cleanup();
+		throw error;
+	}
+}
+
+async function getDictationReadyState() {
+	let permissionState = 'prompt';
+	try {
+		const permission = await navigator.permissions.query({ name: 'microphone' });
+		permissionState = permission.state;
+	} catch (_) {}
+	let hasLocalMic = true;
+	try {
+		const devices = await navigator.mediaDevices.enumerateDevices();
+		hasLocalMic = devices.some(device => device.kind === 'audioinput');
+	} catch (_) {}
+	const phoneConnected = Boolean(phoneHost.connection?.open);
+	const phoneMicAllowed = Boolean(phoneConnected && phoneHost.allowed);
+	const ready = phoneMicAllowed || (permissionState === 'granted' && hasLocalMic);
+	return {
+		permissionState,
+		hasLocalMic,
+		phoneConnected,
+		phoneMicAllowed,
+		peerId: phoneHost.peerId,
+		ready
+	};
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-	if (message.type !== 'dictation-permission-state' || sender.tab || sender.id !== chrome.runtime.id) return false;
-	navigator.permissions.query({ name: 'microphone' }).then(
-		permission => respond({ state: permission.state }),
-		error => respond({ error: `${error.name}: ${error.message}` })
-	);
-	return true;
+	if (sender.id !== chrome.runtime.id || sender.tab) return false;
+	if (message.type === 'dictation-ready-state') {
+		getDictationReadyState().then(respond, error => respond({ error: `${error.name}: ${error.message}` }));
+		return true;
+	}
+	if (message.type === 'phone-mic-init') {
+		ensurePhonePeer().then(respond, error => respond({ error: error.message }));
+		return true;
+	}
+	if (message.type === 'phone-mic-disconnect') {
+		clearPhoneConnection();
+		respond(phoneMicStatusPayload());
+		return false;
+	}
+	if (message.type === 'dictation-permission-state') {
+		navigator.permissions.query({ name: 'microphone' }).then(
+			permission => respond({ state: permission.state }),
+			error => respond({ error: `${error.name}: ${error.message}` })
+		);
+		return true;
+	}
+	return false;
 });
 
 let activeDictationPort = null;
@@ -21,6 +365,8 @@ chrome.runtime.onConnect.addListener(port => {
 	activeDictationPort = port;
 	let recognition;
 	let stream;
+	let phoneCleanup;
+	let abortController;
 	let stopTimer;
 	let endTimer;
 	let text = '';
@@ -29,7 +375,10 @@ chrome.runtime.onConnect.addListener(port => {
 		activeDictationPort = null;
 		clearTimeout(stopTimer);
 		clearTimeout(endTimer);
+		abortController?.abort();
 		stream?.getTracks().forEach(track => track.stop());
+		phoneCleanup?.();
+		phoneCleanup = null;
 		if (recognition) {
 			recognition.onend = recognition.onerror = recognition.onstart = null;
 			if (!result || result.error || result.errorKey) recognition.abort();
@@ -52,6 +401,7 @@ chrome.runtime.onConnect.addListener(port => {
 			return;
 		}
 		if (message.type !== 'start' || recognition) return;
+		abortController = new AbortController();
 		try {
 			const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 			if (!Recognition) return finish({ errorKey: 'speechUnavailable' });
@@ -59,10 +409,29 @@ chrome.runtime.onConnect.addListener(port => {
 			recognition.lang = message.language;
 			if (message.nativeLocal) recognition.processLocally = true;
 			recognition.continuous = true;
-			stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-			if (activeDictationPort !== port) {
-				stream.getTracks().forEach(track => track.stop());
-				return;
+			let audioTrack;
+			if (phoneHost.connection?.open && phoneHost.allowed) {
+				const remote = await acquirePhoneAudioTrack(abortController.signal);
+				if (activeDictationPort !== port) {
+					remote.cleanup();
+					return;
+				}
+				audioTrack = remote.track;
+				phoneCleanup = remote.cleanup;
+			} else {
+				try {
+					stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				} catch (error) {
+					if (['NotFoundError', 'NotAllowedError', 'NotReadableError', 'AbortError', 'OverconstrainedError'].includes(error?.name)) {
+						return finish({ needsSetup: true, error: `${error.name}: ${error.message}` });
+					}
+					throw error;
+				}
+				if (activeDictationPort !== port) {
+					stream.getTracks().forEach(track => track.stop());
+					return;
+				}
+				audioTrack = stream.getAudioTracks()[0];
 			}
 			recognition.onstart = () => port.postMessage({ started: true });
 			recognition.onresult = event => {
@@ -77,7 +446,7 @@ chrome.runtime.onConnect.addListener(port => {
 				}
 			};
 			recognition.onend = () => finish(text ? { text } : { errorKey: 'speechEmpty' });
-			recognition.start(stream.getAudioTracks()[0]);
+			recognition.start(audioTrack);
 		} catch (error) {
 			finish({ error: `${error.name}: ${error.message}` });
 		}

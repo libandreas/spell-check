@@ -596,7 +596,7 @@ if (!desktopPage) {
 	function showPermission(state, detail = '') {
 		state.allowed = false;
 		releaseStream(state);
-		note.textContent = detail || 'Let this computer use your microphone when an app records from VB-CABLE? Keep this page open.';
+		note.textContent = detail || 'Let your browser use this phone as a microphone for Dictate? Keep this page open.';
 		allow.textContent = 'Allow for this connection';
 		controls.hidden = false;
 	}
@@ -645,7 +645,7 @@ if (!desktopPage) {
 		else {
 			state.allowed = true;
 			allow.textContent = 'Stop microphone sharing';
-			note.textContent = 'Microphone ready. Waiting for an app to record.';
+			note.textContent = 'Microphone ready. Waiting for dictation.';
 			void sendPhoneMic(state);
 		}
 		state.connection.send({ type: 'mobile-mic-permission', id: state.id, allowed: state.allowed });
@@ -888,7 +888,7 @@ function acceptPhone(connection, outgoing = false) {
 	if (!outgoing) connection.on('open', confirmPhone);
 	connection.on('data', packet => {
 		if (connection === activeConnection && packet?.type === 'mobile-mic-permission') {
-			updateMicPermission(packet);
+			if (typeof updateMicPermission === 'function') updateMicPermission(packet);
 			return;
 		}
 		if (connection === activeConnection && packet?.type === 'resume-probe') {
@@ -1169,7 +1169,7 @@ loadLocalPeerId().then(async id => {
 			peer.on('close', () => console.info(`[PeerJS] Closed local=${id}`));
 		}
 		if (!desktopPage) peer.on('call', receiveComputerAudio);
-		else peer.on('call', receivePhoneMic);
+		else if (typeof receivePhoneMic === 'function') peer.on('call', receivePhoneMic);
 		peer.on('connection', connection => {
 			if (desktopPage) {
 				acceptPhone(connection);

@@ -11,18 +11,41 @@
 <body class="setup-body">
 	<main class="custom-api-box">
 		<div class="settings-section setup-container">
-			<img src="../favicon-7.png" alt="Speak Leaf" width="108" height="108">
+			<img src="../favicon-7.png" alt="Speak Leaf" width="96" height="96">
 			<h2>Enable Dictate</h2>
-			<div class="setup-icon" aria-hidden="true">🎙️</div>
-			<p class="setup-description">Allow microphone access to use Dictate. Speak naturally in your selected language to turn speech into text. Click Stop / Accept to insert the text or press Escape to cancel.</p>
-			<p id="mic-permission-status" class="setup-description" aria-live="polite">
-				<span id="mic-error"></span>
-				<span data-state="prompt">Click Grant permission, then choose Allow in Chrome.</span>
-				<span data-state="denied" hidden>Allow microphone access in Chrome settings, then try Dictate again.</span>
-				<span data-state="granted" hidden>Dictate is ready. Return to your text field.</span>
-			</p>
-			<div class="button-row setup-button-row">
-				<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Grant permission 🎙️</button>
+			<div class="setup-columns">
+				<section class="setup-column">
+					<h3><span aria-hidden="true">🎙️</span> Computer microphone</h3>
+					<p class="setup-description">Allow microphone access in Chrome to dictate with your computer’s microphone. Click Stop / Accept when you finish or press Escape to cancel.</p>
+					<p id="mic-permission-status" class="setup-status" aria-live="polite">
+						<span id="mic-error"></span>
+						<span data-state="prompt">Click Grant permission, then choose Allow in Chrome.</span>
+						<span data-state="denied" hidden>Allow microphone access in Chrome settings, then try Dictate again.</span>
+						<span data-state="granted" hidden>Microphone permission is enabled.</span>
+					</p>
+					<div class="button-row setup-button-row">
+						<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Grant permission 🎙️</button>
+					</div>
+				</section>
+				<section class="setup-column">
+					<h3><span aria-hidden="true">📱</span> Connect your phone as a microphone</h3>
+					<p class="setup-description">No microphone on your computer? Scan the QR code with your phone and tap Allow for this connection. Keep the page open on your phone while dictating.</p>
+					<p id="phone-mic-status" class="setup-status" aria-live="polite">
+						<span id="phone-mic-error"></span>
+						<span data-phone-state="connecting">Preparing pairing QR code…</span>
+						<span data-phone-state="waiting" hidden>⚪ Scan the QR code with your phone.</span>
+						<span data-phone-state="connected" hidden>🟡 Phone connected. Tap “Allow for this connection” on your phone.</span>
+						<span data-phone-state="ready" hidden>🟢 Phone microphone is ready. Return to your text field and click Dictate.</span>
+					</p>
+					<img id="phone-qr" class="setup-qr" alt="QR code to connect your phone as a microphone" width="220" height="220" hidden>
+					<div id="phone-link-row" class="setup-link-row" hidden>
+						<input id="phone-connect-url" class="api-input" type="url" readonly aria-label="Phone pairing link">
+						<button id="copy-phone-url" class="setup-btn setup-copy-btn" type="button" title="Copy link" aria-label="Copy link">📋</button>
+					</div>
+					<div class="button-row setup-button-row">
+						<button id="btn-disconnect-phone" class="setup-btn" type="button" hidden>Disconnect phone</button>
+					</div>
+				</section>
 			</div>
 		</div>
 	</main>

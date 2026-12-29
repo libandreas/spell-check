@@ -1060,6 +1060,10 @@ async function handleDictateAction(link) {
 		const speech = await recording;
 		recordingActive = false;
 		if (cancelled || speech.cancelled) return;
+		if (speech.needsSetup) {
+			await chrome.runtime.sendMessage({ type: 'prepare-dictation', forceSetup: true });
+			return;
+		}
 		if (speech.errorKey) throw new Error(uiMessage(speech.errorKey, speech.errorValue));
 		if (speech.error) throw new Error(speech.error);
 		const result = await replaceCurrentSelectionFromFloatingToolbar(speech.text, null, snapshot, {

@@ -5,7 +5,7 @@
 	"summary": "Dictate text from a phone to a computer",
 	"homepage_url": "https://libandreas.github.io/spell-check/",
 	"privacy_policy_url": "https://libandreas.github.io/spell-check/web/privacy-policy.html",
-	"description": "Dictate into any text field on your computer using your phone. No computer microphone needed. Phone Mic requires Windows and VB-CABLE.",
+	"description": "Dictate into any text field on your computer using your phone. No computer microphone needed.",
 	"start_url": "./www/index.html",
 	"scope": "./www/index.html",
 	"display": "standalone",

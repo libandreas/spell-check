@@ -11,18 +11,41 @@
 <body class="setup-body">
 	<main class="custom-api-box">
 		<div class="settings-section setup-container">
-			<img src="../favicon-7.png" alt="Speak Leaf" width="108" height="108">
+			<img src="../favicon-7.png" alt="Speak Leaf" width="96" height="96">
 			<h2>Ενεργοποίηση υπαγόρευσης</h2>
-			<div class="setup-icon" aria-hidden="true">🎙️</div>
-			<p class="setup-description">Η Υπαγόρευση χρειάζεται πρόσβαση στο μικρόφωνο για να μετατρέπει την ομιλία σου σε κείμενο. Μίλησε στη γλώσσα που επέλεξες. Όταν τελειώσεις, πάτησε «Διακοπή / Εισαγωγή» για να μπει το κείμενο στο πεδίο ή Esc για ακύρωση.</p>
-			<p id="mic-permission-status" class="setup-description" aria-live="polite">
-				<span id="mic-error"></span>
-				<span data-state="prompt">Πάτησε «Δώσε άδεια» και μετά επίτρεψε την πρόσβαση στο μικρόφωνο στο παράθυρο που θα εμφανιστεί.</span>
-				<span data-state="denied" hidden>Επίτρεψε την πρόσβαση στο μικρόφωνο από τις ρυθμίσεις του Chrome και δοκίμασε ξανά την Υπαγόρευση.</span>
-				<span data-state="granted" hidden>Η Υπαγόρευση είναι έτοιμη. Επίστρεψε στο πεδίο κειμένου.</span>
-			</p>
-			<div class="button-row setup-button-row">
-				<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Δώσε άδεια 🎙️</button>
+			<div class="setup-columns">
+				<section class="setup-column">
+					<h3><span aria-hidden="true">🎙️</span> Μικρόφωνο υπολογιστή</h3>
+					<p class="setup-description">Δώσε πρόσβαση στο μικρόφωνο για να υπαγορεύεις από τον υπολογιστή σου. Πάτησε «Διακοπή / Εισαγωγή» όταν τελειώσεις ή Esc για ακύρωση.</p>
+					<p id="mic-permission-status" class="setup-status" aria-live="polite">
+						<span id="mic-error"></span>
+						<span data-state="prompt">Πάτησε «Δώσε άδεια» και μετά επίτρεψε το μικρόφωνο στο Chrome.</span>
+						<span data-state="denied" hidden>Επίτρεψε την πρόσβαση στο μικρόφωνο από τις ρυθμίσεις του Chrome και δοκίμασε ξανά.</span>
+						<span data-state="granted" hidden>Η άδεια μικροφώνου είναι ενεργή.</span>
+					</p>
+					<div class="button-row setup-button-row">
+						<button id="btn-grant-mic" class="btn primary-btn setup-btn" disabled>Δώσε άδεια 🎙️</button>
+					</div>
+				</section>
+				<section class="setup-column">
+					<h3><span aria-hidden="true">📱</span> Σύνδεσε το κινητό σου για μικρόφωνο</h3>
+					<p class="setup-description">Δεν έχεις μικρόφωνο στον υπολογιστή; Σκάναρε το QR με το κινητό σου και πάτησε «Allow for this connection». Κράτα τη σελίδα ανοιχτή στο κινητό όσο υπαγορεύεις.</p>
+					<p id="phone-mic-status" class="setup-status" aria-live="polite">
+						<span id="phone-mic-error"></span>
+						<span data-phone-state="connecting">Προετοιμασία κωδικού QR…</span>
+						<span data-phone-state="waiting" hidden>⚪ Σκάναρε το QR με το κινητό σου.</span>
+						<span data-phone-state="connected" hidden>🟡 Το κινητό συνδέθηκε. Πάτησε «Allow for this connection» στο κινητό σου.</span>
+						<span data-phone-state="ready" hidden>🟢 Το μικρόφωνο του κινητού είναι έτοιμο. Επίστρεψε στο πεδίο κειμένου και πάτησε Υπαγόρευση.</span>
+					</p>
+					<img id="phone-qr" class="setup-qr" alt="Κωδικός QR για σύνδεση κινητού ως μικροφώνου" width="220" height="220" hidden>
+					<div id="phone-link-row" class="setup-link-row" hidden>
+						<input id="phone-connect-url" class="api-input" type="url" readonly aria-label="Σύνδεσμος σύνδεσης κινητού">
+						<button id="copy-phone-url" class="setup-btn setup-copy-btn" type="button" title="Αντιγραφή συνδέσμου" aria-label="Αντιγραφή συνδέσμου">📋</button>
+					</div>
+					<div class="button-row setup-button-row">
+						<button id="btn-disconnect-phone" class="setup-btn" type="button" hidden>Αποσύνδεση κινητού</button>
+					</div>
+				</section>
 			</div>
 		</div>
 	</main>
