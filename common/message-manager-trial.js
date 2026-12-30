@@ -53,7 +53,10 @@ function setLicenseStatus(statusText, errorMessage) {
 			displayText = 'Έγκυρη άδεια μέσω Gumroad' + normalizedStatusText.slice(status.gumroadValid.length);
 		}
 	}
-	statusElement.textContent = errorMessage || displayText || (greek ? 'Έλεγχος άδειας χρήσης…' : 'Loading usage...');
+	const fallbackText = statusElement.dataset.usageLoaded === '1'
+		? (greek ? 'Δεν βρέθηκε άδεια.' : 'No license found.')
+		: (greek ? 'Έλεγχος άδειας χρήσης…' : 'Loading usage...');
+	statusElement.textContent = errorMessage || displayText || fallbackText;
 	statusElement.classList.toggle('success', normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.valid) || normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.gumroadValid));
 	statusElement.classList.toggle('invalid', normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.invalid || normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.connectionError);
 
@@ -344,22 +347,26 @@ async function saveLicenseKeyFromInput() {
 		licenseInput.value = normalizedKey;
 		setLicenseStatus(validationResult.status, validationResult.error);
 
+		const now = String(Date.now());
 		if (!normalizedKey) {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, ''),
-				setStorageData('.skia/active.txt', '0')
+				setStorageData('.skia/active.txt', '0'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		} else if (isLicenseValidationConnectionError(validationResult)) {
 			await setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey);
 		} else if (!validationResult.valid) {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey),
-				setStorageData('.skia/active.txt', '0')
+				setStorageData('.skia/active.txt', '0'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		} else {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey),
-				setStorageData('.skia/active.txt', '1')
+				setStorageData('.skia/active.txt', '1'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		}
 		if (!isLicenseValidationConnectionError(validationResult)) {
@@ -436,6 +443,16 @@ function setupLicenseKeyPersistence() {
 				licenseInput.readOnly = activate.disabled = false;
 			}
 		});
+		licenseInput.addEventListener('change', async () => {
+			if (activate.disabled || normalizeLicenseKeyValue(licenseInput.value)) return;
+			activate.disabled = licenseInput.readOnly = true;
+			try {
+				await msgManagerLicenseReady;
+				await saveLicenseKeyFromInput();
+			} finally {
+				licenseInput.readOnly = activate.disabled = false;
+			}
+		});
 	}
 
 	const settingsButton = document.getElementById('settings-button');
@@ -477,6 +494,7 @@ function updateTrialStatus(startedAt) {
 		}
 	}
 	status.dataset.usageText = text;
+	status.dataset.usageLoaded = '1';
 	if (!status.dataset.licenseStatus || status.dataset.licenseStatus === MSG_MANAGER_LICENSE_STATUS.notFound) {
 		status.textContent = text;
 	}
@@ -571,7 +589,16 @@ document.addEventListener('DOMContentLoaded', () => {
 	const refreshTrialStatus = () => navigator.locks.request(trialStorageKey, async () => {
 		const record = parseMsgManagerTextRecord(await getStorageData(trialStorageKey));
 		updateTrialStatus(record.trialStartedAt);
-	}).catch(error => console.warn(`[Trial] Could not read trial status: ${error.message}`));
+	}).catch(error => {
+		console.warn(`[Trial] Could not read trial status: ${error.message}`);
+		const status = document.getElementById('license-key-status');
+		if (status) {
+			status.dataset.usageLoaded = '1';
+			if (!status.dataset.licenseStatus || status.dataset.licenseStatus === MSG_MANAGER_LICENSE_STATUS.notFound) {
+				setLicenseStatus(MSG_MANAGER_LICENSE_STATUS.notFound);
+			}
+		}
+	});
 	refreshTrialStatus();
 	if (typeof uiLanguageEvents !== 'undefined' && document.getElementById('license-key-status')) {
 		uiLanguageEvents.addEventListener('change', () => {
