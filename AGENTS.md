@@ -27,9 +27,22 @@
 ## Browser use
 
 - Always use the user's Chrome browser instead of the agent's built-in browser whenever an available plugin or tool supports it (such as Chrome DevTools, browser-use, Playwright, or CUA).
+- For now, prefer the agent-browser plugin for browser work unless the user says otherwise; it works better than the alternatives.
+- Before using the Chrome DevTools CLI, run `chrome-devtools status`. On Windows, use `npx.cmd -y -p chrome-devtools-mcp@latest chrome-devtools` in place of `chrome-devtools` if it is not installed globally.
+- If the daemon is running with `--auto-connect`, reuse it across shell calls. Run `list_pages` to identify the target tab, then use its page ID. Do not restart or stop the user's daemon between commands. If a different daemon is running, confirm which browser it controls before proceeding.
+- If no daemon is running, enable remote debugging in Chrome at `chrome://inspect/#remote-debugging` with the user's help. Start `chrome-devtools start --autoConnect` once in a terminal that stays open. If the agent's shell closes after each call, ask the user to run `npx.cmd -y -p chrome-devtools-mcp@latest chrome-devtools start --autoConnect` in PowerShell and leave that window open. Chrome may request approval for each new connection. Confirm the connection with `status` before running browser commands, as a standalone command without a daemon can launch a separate clean profile. Use `--timeout 30000` for slow page loads.
 - Prefer headless mode when the task and available tools support it. Use accessibility roles, names, and labels to find controls directly.
+- With agent-browser, use `batch` to group commands when possible and `fill` to enter text into fields.
 - When you need the accessibility tree, inspect only the relevant area and limit it to depth 3 where supported. Read a deeper branch only when needed. Keep tool output short to save tokens.
 - Take screenshots of the browser or page only when a visual check is necessary, such as verifying photo orientation before publishing. Capture only the relevant area where supported.
+
+## Listings method
+
+- Prepare listings for the user to review, but never click the final publish or submit button. The user publishes each listing after reviewing it.
+- Before handing over a listing, check all fields and complete every required field and every relevant optional field using confirmed information. Enable both in-person meetup and shipping when the platform offers those options.
+- For natural listing photo improvements, use Open Photo AI CLI locally on the original images. A setting the user approved for warm indoor laptop photos is `--cb saopaulo --cb-bias 80 --la paris --la-bias 50 --no-analytics`. These settings are a starting point, not a guarantee for every photo; show a sample and adjust to the user's preference.
+- On this Windows machine, the CLI was downloaded from the official GitHub release to `C:\Users\Andreas\AppData\Local\Temp\opencode\open-photo-ai-26.12.1\app\opai.exe`. This temporary location may disappear. If unavailable, get the CLI from the official Open Photo AI GitHub releases with the user's authorization.
+- Write enhanced copies to a separate output location and preserve the originals. Do not crop or resize unless requested. Avoid changes that misrepresent the product or its condition. Review photos for personal information before publication.
 
 ## Shared files across projects
 
