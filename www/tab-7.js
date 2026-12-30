@@ -1149,7 +1149,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			const pair = await resolveTranslateLanguagePair(sampleText, {
 				sourceLanguage: speechPrimary || undefined,
 				targetLanguage: manualTarget || undefined,
-				preventAutoFlip: Boolean(manualTarget)
+				preventAutoFlip: true
 			});
 			captionsResolvedSourceLang = pair.sourceLanguageCode;
 			captionsResolvedTargetLang = pair.targetLanguageCode;
@@ -1157,7 +1157,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			return pair;
 		}
 		const fallbackSource = speechPrimary || 'en';
-		const fallbackTarget = manualTarget || (fallbackSource === (uiLanguage === 'el' ? 'el' : 'en') ? 'en' : (uiLanguage === 'el' ? 'el' : 'en'));
+		const fallbackTarget = manualTarget || (uiLanguage === 'el' ? 'el' : 'en');
 		captionsResolvedSourceLang = fallbackSource;
 		captionsResolvedTargetLang = fallbackTarget;
 		syncCaptionsTranslateControls();
@@ -1241,22 +1241,27 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		if (captionsSettingsPromise) return captionsSettingsPromise;
 		captionsSettingsPromise = (async () => {
 			try {
-				const [savedSize, savedBold, savedEnabled, savedLang] = await Promise.all([
+				const [savedSize, savedBold, savedEnabled] = await Promise.all([
 					getStorageData(CAPTIONS_FONT_SIZE_KEY),
 					getStorageData(CAPTIONS_BOLD_KEY),
-					getStorageData(CAPTIONS_TRANSLATE_ENABLED_KEY),
+					getStorageData(CAPTIONS_TRANSLATE_ENABLED_KEY)
+					/* Temporarily disabled: translation language dropdown
 					getStorageData(CAPTIONS_TRANSLATE_LANG_KEY)
+					*/
 				]);
 				const parsedSize = Number(savedSize);
 				if (Number.isFinite(parsedSize) && parsedSize >= CAPTIONS_MIN_FONT && parsedSize <= CAPTIONS_MAX_FONT) {
 					applyCaptionsFontSize(parsedSize);
 				}
 				applyCaptionsBold(savedBold === '1');
+				captionsTargetLang = 'auto';
+				/* Temporarily disabled: translation language dropdown
 				if (typeof savedLang === 'string' && CAPTIONS_LANGUAGE_OPTIONS.some(([code]) => code === savedLang)) {
 					captionsTargetLang = savedLang;
 				} else {
 					captionsTargetLang = 'auto';
 				}
+				*/
 				captionsTranslateEnabled = savedEnabled === '1';
 				applyCaptionsDubState(false);
 				await resolveCaptionsLanguagePair(captionsLastRawText);
@@ -1448,6 +1453,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			}
 		});
 
+		/* Temporarily disabled: translation language dropdown
 		const pickerWrap = document.createElement('div');
 		pickerWrap.className = 'speakleaf-captions-picker-wrap';
 		pickerWrap.title = isGreekUi ? 'Επιλογή γλώσσας μετάφρασης' : 'Choose translation language';
@@ -1487,6 +1493,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		});
 
 		pickerWrap.append(pickerFace, captionsSelectElement);
+		*/
 
 		captionsDubButton = document.createElement('button');
 		captionsDubButton.type = 'button';
@@ -1507,6 +1514,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			applyCaptionsDubState(!captionsDubEnabled);
 		});
 
+		/* Temporarily disabled: close button on bar (stop captions and live translation from the popup only)
 		const closeBtn = document.createElement('button');
 		closeBtn.type = 'button';
 		closeBtn.className = 'speakleaf-captions-btn speakleaf-captions-close-btn';
@@ -1517,9 +1525,10 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			removeCaptionsBar();
 			chrome.runtime.sendMessage({ type: 'stop-captions' }).catch(() => {});
 		});
+		*/
 
 		syncCaptionsTranslateControls();
-		controls.append(decreaseBtn, increaseBtn, captionsBoldButton, captionsTranslateButton, pickerWrap, captionsDubButton, closeBtn);
+		controls.append(decreaseBtn, increaseBtn, captionsBoldButton, captionsTranslateButton, captionsDubButton);
 		captionsBarElement.append(spacer, captionsTextElement, controls);
 
 		(document.body || document.documentElement).appendChild(captionsBarElement);
