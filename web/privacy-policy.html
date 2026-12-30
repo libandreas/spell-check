@@ -44,59 +44,62 @@
 				<h1 class="text-1">How Speak Leaf handles your information</h1>
 			</div>
 			<article class="html">
-				<p>This policy covers the Speak Leaf browser extension, desktop app and companion web app. Last updated 30 December 2026.</p>
+				<p>This privacy policy explains how Speak Leaf (browser extension, desktop app and companion web app) handles your data under EU data protection law (GDPR) and the Google Chrome Web Store User Data Policy. Last updated 30 December 2026.</p>
 
-				<h2>Overview</h2>
-				<p>Speak Leaf checks spelling, translates text, synthesizes speech and extracts words from images on your device. Dictation uses Chrome’s speech recognition or your phone’s browser, and optional phone pairing uses encrypted WebRTC. We do not receive your selections, dictated text, audio or screenshots on our servers.</p>
+				<h2>1. Data Controller</h2>
+				<p><strong>Andreas Voukelatos</strong>, Greece.<br>
+				<strong>Email:</strong> <img src="privacy-email.png" alt="Contact email" style="display: inline-block; max-width: 100%; height: auto; vertical-align: middle;"><br>
+				You can also reach us through the <a href="https://ceres-assistant.com/web/contact.php">contact form</a>.</p>
 
-				<h2>Text you select or edit</h2>
-				<p>The extension runs on websites so it can detect selections and editable fields, show relevant actions in the toolbar and right-click menu, and put corrections or translations back in the right place.</p>
-				<p>When you select text or work in a field, the extension can save the latest selection and editing position in local browser storage, even before you choose an action. These records can include selected text and HTML, page and frame addresses, field identifiers, cursor position and time. This helps restore the selection when focus moves between the page and the toolbar.</p>
-				<p>Spell Check uses local dictionaries and nearby words to suggest corrections. Chrome’s built-in translator processes text on your device. Chrome may contact Google to download language packs.</p>
+				<h2>2. Summary</h2>
+				<p>Speak Leaf is designed to work locally on your device. Spell checking, speech synthesis, OCR and supported translations run on your computer. We do not receive your selected text, dictated text, audio or screenshots on our servers, and we do not sell data, show ads or train AI models with user content.</p>
 
-				<h2>Listening to text</h2>
-				<p>The extension synthesizes speech on your device. It reads selected text, OCR text or its translation without sending the passage to an online voice provider.</p>
+				<h2>3. Data Processed by Feature</h2>
 
-				<h2>Dictation and microphone access</h2>
-				<p>Microphone access is requested only when you choose Dictate and grant permission in your browser. The microphone turns on while dictation is active and stops when you finish, press Escape or close the tab.</p>
-				<p>Dictation uses the built-in speech recognition API of Google Chrome or your active browser to convert speech into text and insert it into your selected field. Depending on your browser and settings, speech may be processed locally offline or sent directly by your browser to its speech recognition provider (such as Google). We do not act as an intermediary for audio transcription, we do not receive, record or store your audio, and we do not operate or maintain any backend server infrastructure for speech processing.</p>
+				<h3>Text selection, spell check, translation and read aloud</h3>
+				<p>The extension accesses webpage content only to detect selected text or editable fields and insert corrections or translations where you work. Recent selection positions may be kept briefly in local browser storage so focus is not lost when you click a toolbar button. Spell checking, speech synthesis and built-in translation run on your device (your browser may contact its provider, such as Google, to download language packs).</p>
 
-				<h2>Phone microphone, desktop app and Phone Speakers</h2>
-				<p>The companion web page used to connect your phone as a microphone is a static web page with no backend service. Speech recognition runs directly through Google Chrome or the browser you use on your phone. We do not mediate audio transcription, we do not receive or store audio, and we do not maintain server infrastructure for transcribing speech.</p>
-				<p>You can pair your phone with your browser to use it as a microphone, or with the desktop app to dictate into any program on your computer. Scanning the QR code or opening the invite link connects the two devices using a device identifier. Share that link only with devices you want to pair.</p>
-				<p>To display the QR code, the app requests the image from <a href="https://goqr.me/api/doc/create-qr-code/">QR Server</a>, which logs the IP address and referring page without keeping the code contents. Both devices store pairing details locally so they can reconnect.</p>
-				<p>Audio and dictated text travel between your phone and computer over encrypted WebRTC. <a href="https://peerjs.com/docs/">PeerJS</a> handles signaling and receives connection details such as IP addresses and device identifiers, and a Google STUN service helps devices discover their network address. Directly connected devices may see each other’s IP addresses, and a PeerJS relay may forward encrypted traffic when a direct connection is not possible.</p>
-				<p>In the desktop app, your phone’s browser recognizes speech and sends the text to be typed at your cursor without reading the rest of your document. On Windows, turning on Phone Speakers forwards selected computer audio to your paired phone only while active. Sharing system audio can include sounds or calls from other programs, so choose sources carefully and stop sharing whenever you finish.</p>
+				<h3>Dictation and microphone access</h3>
+				<p>Microphone access starts only when you click Dictate and grant permission, and stops as soon as you finish, press Escape or close the tab. Dictation runs directly through the speech recognition service of Google Chrome or your browser (locally offline or via your browser’s provider, depending on your settings).</p>
+				<p>The companion page used to connect your phone as a microphone is a static webpage with no backend service. We do not mediate audio transcription, we do not receive or store audio, and we do not operate speech-processing servers.</p>
 
-				<h2>Text recognition (OCR) and the clipboard</h2>
-				<p>When you choose Extract Text, the extension takes one screenshot of the visible part of the current page or of a screen, window or tab you choose to share. It stores the screenshot temporarily in your browser.</p>
-				<p>OCR runs on your device and places selectable text directly over the image so you can listen to it, translate it or copy it yourself. Your system may keep or sync clipboard history when you choose to copy text, depending on your settings.</p>
+				<h3>Phone pairing, desktop app and Phone Speakers</h3>
+				<p>When you pair your phone by scanning a QR code or opening a pairing link, devices connect over encrypted WebRTC using local pairing details. In the desktop app, your phone’s browser transcribes speech and sends only the resulting text to type at your cursor. On Windows, Phone Speakers streams selected computer audio to your paired phone only while active.</p>
 
-				<h2>Browser storage and sync</h2>
-				<p>New selections and edits replace the corresponding local records. The extension stores preferences, trial dates, review prompt counters and license information so it can remember your settings and check access. Chrome may sync settings, trial and usage records, your license key and validation status through your Google account if sync is enabled. The selection records and screenshots described above do not use Chrome Sync.</p>
+				<h3>Text recognition (OCR) and clipboard</h3>
+				<p>When you use Extract Text, the extension captures a single temporary screenshot of the page, window or screen you choose and runs OCR locally on your device. Text is copied only when you choose to copy it.</p>
 
-				<h2>Checking your license</h2>
-				<p>We may periodically check that your license remains valid. A digitally signed license may contain the customer’s email address and the number of users or computers covered by the purchase. The extension verifies the signature on your device.</p>
-				<p>For a Gumroad license, the extension sends the license key and product identifier to Gumroad over HTTPS. Gumroad may return your purchase email for display with your license status. These checks do not include selected text or screenshots.</p>
-				<p>External services may receive connection details such as your IP address. See the privacy policies of <a href="https://gumroad.com/privacy">Gumroad</a> and <a href="https://policies.google.com/privacy">Google</a> for information about their services.</p>
+				<h3>Storage, sync and licenses</h3>
+				<p>Preferences, trial state and license keys are stored locally in your browser (and may sync via Chrome Sync if you enabled it; selections and screenshots are never synced). Digitally signed licenses may store the buyer’s email address and seat count and are verified offline on your device. Gumroad licenses are verified over HTTPS with Gumroad, which may return the purchase email to display your status.</p>
 
-				<h2>Protecting your information</h2>
-				<p>Our use and transfer of information received from Google APIs complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/policies">Chrome Web Store User Data Policy</a>, including its Limited Use requirements.</p>
-				<p>We use information only to provide, maintain and improve the features described here. We do not sell user data, use it for advertising or train AI models with it. We share it only as needed for those features, for security or to comply with the law.</p>
-				<p>If you contact support, we use the details you send to respond. People may read user content only with your permission, when necessary for security or when required by law.</p>
+				<h2>4. Purposes and Legal Bases (GDPR)</h2>
+				<ul>
+					<li><strong>Providing the features you request</strong> (Art. 6(1)(b) GDPR): spell checking, dictation, read aloud, translation, OCR and phone pairing.</li>
+					<li><strong>Your consent</strong> (Art. 6(1)(a) GDPR): microphone access, screen capture for OCR and optional Phone Speakers streaming, which you can revoke at any time in your browser or app settings.</li>
+					<li><strong>Legitimate interests</strong> (Art. 6(1)(f) GDPR): license verification, preventing abuse and answering support requests.</li>
+				</ul>
 
-				<h2>Keeping and removing your information</h2>
-				<p>Clear the license field to remove your saved key. To remove local records, pairing details and preferences, clear the extension’s storage, clear site data for libandreas.github.io on your phone or uninstall the app. Manage synced data in your browser settings and clipboard history in your system settings.</p>
-				<p>Uninstalling the extension does not erase records held by other services. Contact the relevant provider about retention or deletion. You can ask us to delete information you sent us for support.</p>
+				<h2>5. Third-Party Services</h2>
+				<p>Only the specific external services required for optional features receive network data (such as your IP address):</p>
+				<ul>
+					<li><strong>Google / your browser provider:</strong> speech recognition (if online dictation is used), language pack downloads and Google STUN for WebRTC address discovery (<a href="https://policies.google.com/privacy">Google Privacy Policy</a>).</li>
+					<li><strong>PeerJS:</strong> WebRTC signaling and encrypted relay when a direct connection between your phone and computer is unavailable (<a href="https://peerjs.com/docs/">PeerJS Docs</a>).</li>
+					<li><strong>QR Server:</strong> generates the pairing QR image and logs the request IP without storing code contents (<a href="https://goqr.me/api/doc/create-qr-code/">QR Server Docs</a>).</li>
+					<li><strong>Gumroad:</strong> verifies Gumroad license keys over HTTPS (<a href="https://gumroad.com/privacy">Gumroad Privacy Policy</a>).</li>
+				</ul>
+				<p>Some of these providers may process connection data outside the EEA under their respective legal safeguards.</p>
 
-				<h2>Changes to this policy</h2>
-				<p>We may update this policy when the app or the way it handles information changes.</p>
+				<h2>6. Google API and Chrome Web Store Compliance</h2>
+				<p>Our use and transfer of information received from Google APIs complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/policies">Chrome Web Store User Data Policy</a>, including the Limited Use requirements. We never sell user data, use it for advertising, or allow humans to read user content except with your permission, for security, or when required by law.</p>
 
-				<h2>Data Controller and Contact</h2>
-				<p><strong>Data Controller:</strong> Andreas Voukelatos<br>
-				<strong>Country:</strong> Greece</p>
-				<p><strong>Email:</strong> <img src="privacy-email.png" alt="Contact email" style="display: inline-block; max-width: 100%; height: auto; vertical-align: middle;"></p>
-				<p>For questions about this privacy policy or to exercise your data protection rights, email the data controller at the address above or use the <a href="https://ceres-assistant.com/web/contact.php">contact form</a>.</p>
+				<h2>7. Retention and Deletion</h2>
+				<p>Local records stay on your device until replaced or cleared. You can remove them anytime by clearing the license field, clearing extension or site data (including for <code>libandreas.github.io</code> on your phone) or uninstalling the app. Support emails are kept only as long as needed to resolve your request.</p>
+
+				<h2>8. Your Rights Under EU Law (GDPR)</h2>
+				<p>You have the right to request access, correction, deletion, restriction or portability of your personal data, to object to processing based on legitimate interests, and to withdraw consent at any time. You also have the right to lodge a complaint with a supervisory authority, such as the Hellenic Data Protection Authority (<a href="https://www.dpa.gr/">dpa.gr</a>).</p>
+
+				<h2>9. Updates</h2>
+				<p>We update this policy when the app or its data practices change. The latest version is always published on this page.</p>
 			</article>
 		</section>
 	</main>
