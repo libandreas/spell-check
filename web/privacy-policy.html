@@ -44,7 +44,7 @@
 				<h1 class="text-1">How Speak Leaf handles your information</h1>
 			</div>
 			<article class="html">
-				<p>This policy covers the Speak Leaf browser extension, desktop app and companion web app. Last updated 29 December 2026.</p>
+				<p>This policy covers the Speak Leaf browser extension, desktop app and companion web app. Last updated 30 December 2026.</p>
 
 				<h2>Overview</h2>
 				<p>Speak Leaf checks spelling, translates text, synthesizes speech and extracts words from images on your device. Dictation uses Chrome’s speech recognition or your phone’s browser, and optional phone pairing uses encrypted WebRTC. We do not receive your selections, dictated text, audio or screenshots on our servers.</p>
@@ -58,11 +58,12 @@
 				<p>The extension synthesizes speech on your device. It reads selected text, OCR text or its translation without sending the passage to an online voice provider.</p>
 
 				<h2>Dictation and microphone access</h2>
-				<p>Microphone access is requested only when you choose Dictate and grant permission in Chrome. The microphone turns on while dictation is active and stops when you finish, press Escape or close the tab.</p>
-				<p>Dictation uses Chrome’s built-in speech recognition API to convert your speech into text and insert it into your selected field. Depending on your browser and settings, Chrome may process speech locally offline or send audio to Google’s speech recognition service. We do not record, store or receive your audio on our servers.</p>
+				<p>Microphone access is requested only when you choose Dictate and grant permission in your browser. The microphone turns on while dictation is active and stops when you finish, press Escape or close the tab.</p>
+				<p>Dictation uses the built-in speech recognition API of Google Chrome or your active browser to convert speech into text and insert it into your selected field. Depending on your browser and settings, speech may be processed locally offline or sent directly by your browser to its speech recognition provider (such as Google). We do not act as an intermediary for audio transcription, we do not receive, record or store your audio, and we do not operate or maintain any backend server infrastructure for speech processing.</p>
 
 				<h2>Phone microphone, desktop app and Phone Speakers</h2>
-				<p>You can pair your phone with Chrome to use it as a microphone, or with the desktop app to dictate into any program on your computer. Scanning the QR code or opening the invite link connects the two devices using a device identifier. Share that link only with devices you want to pair.</p>
+				<p>The companion web page used to connect your phone as a microphone is a static web page with no backend service. Speech recognition runs directly through Google Chrome or the browser you use on your phone. We do not mediate audio transcription, we do not receive or store audio, and we do not maintain server infrastructure for transcribing speech.</p>
+				<p>You can pair your phone with your browser to use it as a microphone, or with the desktop app to dictate into any program on your computer. Scanning the QR code or opening the invite link connects the two devices using a device identifier. Share that link only with devices you want to pair.</p>
 				<p>To display the QR code, the app requests the image from <a href="https://goqr.me/api/doc/create-qr-code/">QR Server</a>, which logs the IP address and referring page without keeping the code contents. Both devices store pairing details locally so they can reconnect.</p>
 				<p>Audio and dictated text travel between your phone and computer over encrypted WebRTC. <a href="https://peerjs.com/docs/">PeerJS</a> handles signaling and receives connection details such as IP addresses and device identifiers, and a Google STUN service helps devices discover their network address. Directly connected devices may see each other’s IP addresses, and a PeerJS relay may forward encrypted traffic when a direct connection is not possible.</p>
 				<p>In the desktop app, your phone’s browser recognizes speech and sends the text to be typed at your cursor without reading the rest of your document. On Windows, turning on Phone Speakers forwards selected computer audio to your paired phone only while active. Sharing system audio can include sounds or calls from other programs, so choose sources carefully and stop sharing whenever you finish.</p>
@@ -75,7 +76,7 @@
 				<p>New selections and edits replace the corresponding local records. The extension stores preferences, trial dates, review prompt counters and license information so it can remember your settings and check access. Chrome may sync settings, trial and usage records, your license key and validation status through your Google account if sync is enabled. The selection records and screenshots described above do not use Chrome Sync.</p>
 
 				<h2>Checking your license</h2>
-				<p>We may periodically check that your license remains valid. A digitally signed license may contain the customer’s name and the number of users or computers covered by the purchase. The extension verifies the signature on your device.</p>
+				<p>We may periodically check that your license remains valid. A digitally signed license may contain the customer’s email address and the number of users or computers covered by the purchase. The extension verifies the signature on your device.</p>
 				<p>For a Gumroad license, the extension sends the license key and product identifier to Gumroad over HTTPS. Gumroad may return your purchase email for display with your license status. These checks do not include selected text or screenshots.</p>
 				<p>External services may receive connection details such as your IP address. See the privacy policies of <a href="https://gumroad.com/privacy">Gumroad</a> and <a href="https://policies.google.com/privacy">Google</a> for information about their services.</p>
 
