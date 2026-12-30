@@ -98,7 +98,17 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 			respond({ active: false });
 			return false;
 		}
-		getUiCatalog().then(({ messages }) => {
+		const fromPageReload = Boolean(message.pageReload && sender.tab?.id === targetTabId);
+		getUiCatalog().then(async ({ messages }) => {
+			if (fromPageReload) {
+				activeCaptionsState = {
+					state: 'loading',
+					text: messages.captionsLoading,
+					isFinal: false,
+					language: activeCaptionsState.language
+				};
+				await chrome.runtime.sendMessage({ type: 'reset-captions', target: 'offscreen' }).catch(() => {});
+			}
 			const hasText = Boolean(activeCaptionsState.text);
 			respond({
 				active: true,
@@ -118,6 +128,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		});
 		return true;
 	}
+	if (message.type === 'captions-log' && message.target === 'service-worker' && !sender.tab) {
+		if (activeCaptionsTabId === message.tabId && typeof message.text === 'string') {
+			chrome.tabs.sendMessage(message.tabId, {
+				type: 'SPEAKLEAF_CAPTIONS_LOG',
+				level: message.level || 'log',
+				text: message.text
+			}, { frameId: 0 }).catch(() => {});
+		}
+		return false;
+	}
 	if (message.type === 'toggle-captions' && [chrome.runtime.getURL('www/popup.html'), chrome.runtime.getURL('www/popup-el.html')].includes(sender.url)) {
 		toggleTabCaptions(message.windowId).then(respond, error => respond({ error: error.message }));
 		return true;
@@ -126,20 +146,54 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		stopTabCaptions().then(() => respond({ active: false }), error => respond({ error: error.message }));
 		return true;
 	}
+	if (message.type === 'set-captions-source-language' && sender.tab && activeCaptionsTabId === sender.tab.id) {
+		const nextLang = String(message.language || '').trim();
+		if (nextLang) {
+			activeCaptionsState.language = nextLang;
+			chrome.runtime.sendMessage({
+				type: 'set-captions-language',
+				target: 'offscreen',
+				language: nextLang
+			}).then(respond, error => respond({ error: error.message }));
+			return true;
+		}
+		respond({ ok: false });
+		return false;
+	}
+	if (message.type === 'set-captions-volume' && sender.tab && (activeCaptionsTabId === sender.tab.id || activeCaptionsTabId === null)) {
+		const gain = Math.max(0, Math.min(1, Number(message.gain)));
+		if (Number.isFinite(gain)) {
+			activeCaptionsGain = gain;
+			if (activeCaptionsTabId === sender.tab.id) {
+				chrome.runtime.sendMessage({
+					type: 'set-captions-volume',
+					target: 'offscreen',
+					gain
+				}).then(respond, error => respond({ error: error.message }));
+				return true;
+			}
+		}
+		respond({ ok: true });
+		return false;
+	}
 	if (message.type === 'captions-update' && message.target === 'service-worker' && !sender.tab) {
 		if (activeCaptionsTabId === message.tabId) {
 			activeCaptionsState = {
 				state: message.state,
 				text: message.text || '',
 				isFinal: Boolean(message.isFinal),
-				language: message.language || ''
+				language: message.language || '',
+				durationMs: Number(message.durationMs) || 0,
+				liveCps: Number(message.liveCps) || 0
 			};
 			chrome.tabs.sendMessage(message.tabId, {
 				type: 'SPEAKLEAF_CAPTIONS_UPDATE',
 				state: message.state,
 				text: message.text || '',
 				isFinal: Boolean(message.isFinal),
-				language: message.language || ''
+				language: message.language || '',
+				durationMs: Number(message.durationMs) || 0,
+				liveCps: Number(message.liveCps) || 0
 			}, { frameId: 0 }).catch(() => {});
 		}
 		return false;
@@ -305,11 +359,13 @@ async function updateInterfaceLanguage() {
 }
 const NATIVE_LOCAL_SPEECH_STORAGE_KEY = '.skia/native-local-speech.txt';
 let activeCaptionsTabId = null;
+let activeCaptionsGain = 1;
 let activeCaptionsState = { state: 'stopped', text: '', isFinal: false, language: '' };
 
 async function stopTabCaptions() {
 	const previousTabId = activeCaptionsTabId;
 	activeCaptionsTabId = null;
+	activeCaptionsGain = 1;
 	activeCaptionsState = { state: 'stopped', text: '', isFinal: false, language: '' };
 	if (await chrome.offscreen.hasDocument()) {
 		await chrome.runtime.sendMessage({ type: 'stop-captions', target: 'offscreen' }).catch(() => {});
@@ -321,6 +377,33 @@ async function stopTabCaptions() {
 			text: ''
 		}, { frameId: 0 }).catch(() => {});
 	}
+}
+
+const SPEECH_LOCALE_BY_PRIMARY = {
+	en: 'en-US', el: 'el-GR', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT',
+	pt: 'pt-BR', bg: 'bg-BG', da: 'da-DK', he: 'he-IL', iw: 'he-IL', hu: 'hu-HU',
+	id: 'id-ID', ja: 'ja-JP', ro: 'ro-RO', tr: 'tr-TR', zh: 'zh-CN', ru: 'ru-RU',
+	nl: 'nl-NL', pl: 'pl-PL', ar: 'ar-SA', ko: 'ko-KR', uk: 'uk-UA', sv: 'sv-SE'
+};
+
+function mapPrimaryToSpeechLocale(code) {
+	const primary = String(code || '').trim().split(/[-_]/)[0].toLowerCase();
+	return SPEECH_LOCALE_BY_PRIMARY[primary] || '';
+}
+
+async function detectTabSpeechLanguage(tab, fallbackLanguage) {
+	const title = String(tab?.title || '').replace(/\s*[-|•·]\s*YouTube\s*$/i, '').trim();
+	if (title.length >= 4) {
+		try {
+			const detection = await chrome.i18n.detectLanguage(title);
+			const top = detection?.languages?.[0];
+			if (top?.language && (detection.isReliable || top.percentage >= 60)) {
+				const mapped = mapPrimaryToSpeechLocale(top.language);
+				if (mapped) return mapped;
+			}
+		} catch (_) {}
+	}
+	return fallbackLanguage;
 }
 
 async function toggleTabCaptions(windowId) {
@@ -338,11 +421,23 @@ async function toggleTabCaptions(windowId) {
 
 	await stopTabCaptions();
 
+	const [syncData, localData] = await Promise.all([
+		chrome.storage.sync.get(languageKey),
+		chrome.storage.local.get(NATIVE_LOCAL_SPEECH_STORAGE_KEY)
+	]);
+	const savedLanguage = syncData[languageKey];
+	const fallbackLanguage = savedLanguage && savedLanguage !== 'auto'
+		? savedLanguage
+		: (chrome.i18n.getUILanguage() || 'en-US').replace(/_/g, '-');
+	const language = await detectTabSpeechLanguage(tab, fallbackLanguage);
+	const nativeLocal = localData[NATIVE_LOCAL_SPEECH_STORAGE_KEY] === '1';
+
 	try {
 		await chrome.tabs.sendMessage(tab.id, {
 			type: 'SPEAKLEAF_CAPTIONS_UPDATE',
 			state: 'loading',
-			text: messages.captionsLoading
+			text: messages.captionsLoading,
+			language
 		}, { frameId: 0 });
 	} catch (error) {
 		if (/Receiving end does not exist/i.test(error?.message || '')) {
@@ -353,16 +448,6 @@ async function toggleTabCaptions(windowId) {
 
 	try {
 		const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-		const [syncData, localData] = await Promise.all([
-			chrome.storage.sync.get(languageKey),
-			chrome.storage.local.get(NATIVE_LOCAL_SPEECH_STORAGE_KEY)
-		]);
-		const savedLanguage = syncData[languageKey];
-		const language = savedLanguage && savedLanguage !== 'auto'
-			? savedLanguage
-			: (chrome.i18n.getUILanguage() || 'en-US').replace(/_/g, '-');
-		const nativeLocal = localData[NATIVE_LOCAL_SPEECH_STORAGE_KEY] === '1';
-
 		await ensureToolsDocument();
 		activeCaptionsTabId = tab.id;
 		activeCaptionsState = { state: 'loading', text: messages.captionsLoading, isFinal: false, language };
@@ -373,10 +458,15 @@ async function toggleTabCaptions(windowId) {
 			streamId,
 			language,
 			nativeLocal,
+			initialGain: activeCaptionsGain,
 			messages: {
 				captionsNoAudio: messages.captionsNoAudio,
 				captionsUnavailable: messages.captionsUnavailable,
-				offlineSpeechUnsupported: messages.offlineSpeechUnsupported
+				captionsLoading: messages.captionsLoading,
+				downloading: messages.downloading,
+				offlineSpeechUnavailable: messages.offlineSpeechUnavailable,
+				offlineSpeechUnsupported: messages.offlineSpeechUnsupported,
+				offlineSpeechInstallFailed: messages.offlineSpeechInstallFailed
 			}
 		});
 		if (result?.error) throw new Error(result.error);

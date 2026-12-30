@@ -426,6 +426,32 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		startCaptionsSession(message).then(respond, error => respond({ error: error.message }));
 		return true;
 	}
+	if (message.type === 'reset-captions' && message.target === 'offscreen') {
+		resetCaptionsSession();
+		respond({ active: Boolean(captionsSession) });
+		return false;
+	}
+	if (message.type === 'set-captions-language' && message.target === 'offscreen') {
+		if (captionsSession && !captionsSession.stopped && message.language && captionsSession.language !== message.language) {
+			captionsSession.language = message.language;
+			captionsSession.log?.(`language-switched | newLang=${message.language}`);
+			resetCaptionsSession();
+		}
+		respond({ active: Boolean(captionsSession), language: captionsSession?.language || '' });
+		return false;
+	}
+	if (message.type === 'set-captions-volume' && message.target === 'offscreen') {
+		const gain = Math.max(0, Math.min(1, Number(message.gain)));
+		if (Number.isFinite(gain)) {
+			desiredCaptionsGain = gain;
+			if (captionsSession && !captionsSession.stopped && captionsSession.outputGain && captionsSession.audioContext) {
+				captionsSession.outputGain.gain.setTargetAtTime(gain, captionsSession.audioContext.currentTime, 0.05);
+				captionsSession.log?.(`output-volume | gain=${gain.toFixed(2)}`);
+			}
+		}
+		respond({ ok: true });
+		return false;
+	}
 	if (message.type === 'stop-captions' && message.target === 'offscreen') {
 		stopCaptionsSession();
 		respond({ active: false });
@@ -435,6 +461,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 });
 
 let captionsSession = null;
+let desiredCaptionsGain = 1;
 
 const CAPTION_CLAUSE_STARTERS = new Set([
 	'and', 'but', 'or', 'so', 'because', 'while', 'when', 'where', 'which', 'that', 'who', 'if', 'although', 'though', 'however', 'then', 'since', 'until', 'unless', 'before', 'after',
@@ -442,12 +469,17 @@ const CAPTION_CLAUSE_STARTERS = new Set([
 ]);
 
 function findNaturalClauseBreakIndex(words, minChars = 42, maxChars = 115) {
+	if (!words || !words.length) return -1;
 	let len = 0;
 	let bestPunctIndex = -1;
 	let bestConjIndex = -1;
 	let fallbackIndex = -1;
+	let lastFitIndex = 1;
 	for (let i = 0; i < words.length; i++) {
 		len += (i > 0 ? 1 : 0) + words[i].length;
+		if (len <= maxChars) {
+			lastFitIndex = i + 1;
+		}
 		if (len < minChars) continue;
 		if (len > maxChars) break;
 		fallbackIndex = i + 1;
@@ -461,7 +493,8 @@ function findNaturalClauseBreakIndex(words, minChars = 42, maxChars = 115) {
 	}
 	if (bestPunctIndex > 0) return bestPunctIndex;
 	if (bestConjIndex > 0) return bestConjIndex;
-	return fallbackIndex;
+	if (fallbackIndex > 0) return fallbackIndex;
+	return Math.min(words.length, Math.max(1, lastFitIndex));
 }
 
 function stopCaptionsSession() {
@@ -472,9 +505,19 @@ function stopCaptionsSession() {
 	clearTimeout(session.restartTimer);
 	clearTimeout(session.silenceTimer);
 	clearTimeout(session.holdTimer);
+	clearTimeout(session.pauseFlushTimer);
+	clearInterval(session.vadInterval);
+	clearInterval(session.watchdogInterval);
 	if (session.recognition) {
 		session.recognition.onstart = session.recognition.onresult = session.recognition.onerror = session.recognition.onend = null;
 		try { session.recognition.abort(); } catch (_) {}
+	}
+	if (session.recognitionDest) {
+		try { session.sourceNode?.disconnect(session.recognitionDest); } catch (_) {}
+		session.recognitionDest.stream.getTracks().forEach(track => {
+			try { track.stop(); } catch (_) {}
+		});
+		session.recognitionDest = null;
 	}
 	if (session.stream) {
 		session.stream.getTracks().forEach(track => {
@@ -487,8 +530,71 @@ function stopCaptionsSession() {
 	}
 }
 
-async function startCaptionsSession({ tabId, streamId, language, nativeLocal, messages = {} }) {
+function teardownRecognitionForRestart(session) {
+	return new Promise(resolve => {
+		const prevRec = session.recognition;
+		const prevDest = session.recognitionDest;
+		session.recognition = null;
+		session.recognitionDest = null;
+
+		if (prevDest) {
+			try { session.sourceNode?.disconnect(prevDest); } catch (_) {}
+			prevDest.stream.getTracks().forEach(track => {
+				try { track.stop(); } catch (_) {}
+			});
+		}
+		if (!prevRec) {
+			resolve();
+			return;
+		}
+		let done = false;
+		const finish = () => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			prevRec.onstart = prevRec.onresult = prevRec.onerror = prevRec.onend = null;
+			resolve();
+		};
+		const timer = setTimeout(finish, 600);
+		prevRec.onstart = prevRec.onresult = null;
+		prevRec.onerror = () => {};
+		prevRec.onend = finish;
+		try {
+			prevRec.abort();
+		} catch (_) {
+			finish();
+		}
+	});
+}
+
+function resetCaptionsSession() {
+	if (!captionsSession || captionsSession.stopped) return;
+	const session = captionsSession;
+	clearTimeout(session.restartTimer);
+	clearTimeout(session.pauseFlushTimer);
+	session.pendingPauseFlush = null;
+	session.lastSentText = '';
+	session.lastSeenTranscript = '';
+	session.cueStartedAt = 0;
+	session.lastTextChangeAt = Date.now();
+	session.lastEmitAt = Date.now();
+	session.lastDebug = { cueStart: 0, resultsLen: 0, emittedOffset: 0, interimChars: 0, interimPreview: '' };
+	if (typeof session.log === 'function') {
+		session.log(`page-reload-reset | tabId=${session.tabId} | trackState=${session.audioTrack?.readyState}`);
+	}
+	teardownRecognitionForRestart(session).then(() => {
+		if (session.stopped || captionsSession !== session) return;
+		if (typeof session.restartNow === 'function') {
+			session.restartTimer = setTimeout(() => session.restartNow('page-reload'), 120);
+		}
+	});
+}
+
+async function startCaptionsSession({ tabId, streamId, language, nativeLocal, initialGain, messages = {} }) {
 	stopCaptionsSession();
+	if (Number.isFinite(Number(initialGain))) {
+		desiredCaptionsGain = Math.max(0, Math.min(1, Number(initialGain)));
+	}
 
 	const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 	if (!Recognition) {
@@ -512,25 +618,82 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 	}
 
 	const audioContext = new AudioContext();
+	if (audioContext.state === 'suspended') {
+		await audioContext.resume().catch(() => {});
+	}
 	const sourceNode = audioContext.createMediaStreamSource(stream);
-	sourceNode.connect(audioContext.destination);
+	const analyser = audioContext.createAnalyser();
+	analyser.fftSize = 512;
+	const outputGain = audioContext.createGain();
+	outputGain.gain.value = desiredCaptionsGain;
+	sourceNode.connect(analyser);
+	sourceNode.connect(outputGain);
+	outputGain.connect(audioContext.destination);
+	const pcmBuffer = new Float32Array(analyser.fftSize);
 
 	const session = {
 		tabId,
 		language: language || 'en-US',
 		stream,
 		audioTrack,
+		sourceNode,
+		recognitionDest: null,
 		audioContext,
+		outputGain,
 		recognition: null,
 		restartTimer: null,
 		silenceTimer: null,
 		holdTimer: null,
+		pauseFlushTimer: null,
+		vadInterval: null,
+		watchdogInterval: null,
+		restartNow: null,
+		log: null,
+		instanceId: 0,
+		lastResultAt: Date.now(),
+		lastTextChangeAt: Date.now(),
+		lastEmitAt: Date.now(),
+		lastVoicedAt: 0,
+		loudSinceAt: 0,
+		noiseFloor: 0.004,
+		cueStartedAt: 0,
+		liveCps: null,
+		pendingPauseFlush: null,
 		lastSentText: '',
+		lastSeenTranscript: '',
+		lastDebug: { cueStart: 0, resultsLen: 0, emittedOffset: 0, interimChars: 0, interimPreview: '' },
 		stopped: false
 	};
 	captionsSession = session;
 
-	function sendUpdate(state, text, isFinal = true) {
+	function logToTab(detail, level = 'log') {
+		const line = `[Captions] ${detail}`;
+		if (level === 'error') console.error(line);
+		else if (level === 'warn') console.warn(line);
+		else console.log(line);
+		if (session.stopped || captionsSession !== session) return;
+		chrome.runtime.sendMessage({
+			type: 'captions-log',
+			target: 'service-worker',
+			tabId: session.tabId,
+			level,
+			text: line
+		}).catch(() => {});
+	}
+	session.log = logToTab;
+
+	logToTab(`session-init | tabId=${tabId} | lang=${session.language} | nativeLocal=${Boolean(nativeLocal)} | trackState=${audioTrack.readyState} | trackMuted=${audioTrack.muted} | audioCtx=${audioContext.state}`);
+
+	function measureAudioRms() {
+		analyser.getFloatTimeDomainData(pcmBuffer);
+		let sum = 0;
+		for (let i = 0; i < pcmBuffer.length; i++) {
+			sum += pcmBuffer[i] * pcmBuffer[i];
+		}
+		return Math.sqrt(sum / pcmBuffer.length);
+	}
+
+	function sendUpdate(state, text, isFinal = true, timing = {}) {
 		if (session.stopped || captionsSession !== session) return;
 		chrome.runtime.sendMessage({
 			type: 'captions-update',
@@ -539,16 +702,29 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 			state,
 			text,
 			isFinal,
-			language: session.language
+			language: session.language,
+			durationMs: timing.durationMs || 0,
+			liveCps: timing.liveCps || 0
 		}).catch(() => {});
 	}
 
-	function emitSubtitleBlock(rawText) {
+	function emitSubtitleBlock(rawText, reason = 'speech') {
 		if (session.stopped || captionsSession !== session) return;
 		const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
-		if (!clean || clean === session.lastSentText) return;
+		const now = Date.now();
+		if (!clean || (clean === session.lastSentText && now - session.lastEmitAt < 5000)) return;
+		const spokenMs = session.cueStartedAt > 0 ? Math.max(350, now - session.cueStartedAt) : 0;
+		if (spokenMs > 0 && clean.length >= 6) {
+			const instantCps = Math.max(6, Math.min(26, clean.length / (spokenMs / 1000)));
+			session.liveCps = session.liveCps === null ? instantCps : (session.liveCps * 0.6 + instantCps * 0.4);
+		}
+		session.cueStartedAt = now;
 		session.lastSentText = clean;
-		sendUpdate('active', clean, true);
+		session.lastEmitAt = now;
+		session.loudSinceAt = 0;
+		const liveCpsRounded = session.liveCps ? Number(session.liveCps.toFixed(1)) : 0;
+		logToTab(`emit | reason=${reason} | chars=${clean.length} | spokenMs=${spokenMs} | liveCps=${liveCpsRounded} | text="${clean}"`);
+		sendUpdate('active', clean, true, { durationMs: spokenMs, liveCps: liveCpsRounded });
 		settleInitialSuccess();
 	}
 
@@ -562,6 +738,7 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 	const initialStartTimer = setTimeout(() => {
 		if (!initialSettled) {
 			initialSettled = true;
+			logToTab('initial-wait-timeout | waitedMs=20000', 'warn');
 			resolveInitialStart({ active: true });
 		}
 	}, 20000);
@@ -582,6 +759,7 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 
 	function reportError(errorText) {
 		if (session.stopped || captionsSession !== session) return;
+		logToTab(`fatal-error | error="${errorText}"`, 'error');
 		stopCaptionsSession();
 		if (!initialSettled) {
 			settleInitialFailure(errorText);
@@ -596,6 +774,7 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 	}
 
 	audioTrack.onended = () => {
+		logToTab(`audio-track-ended | tabId=${tabId} | readyState=${audioTrack.readyState}`, 'warn');
 		if (captionsSession === session && !session.stopped) {
 			stopCaptionsSession();
 			chrome.runtime.sendMessage({
@@ -604,21 +783,113 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 		}
 	};
 
-	function startRecognitionInstance() {
-		if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live') return;
+	async function ensureOfflineSpeechPack(targetLang) {
+		if (!nativeLocal) return true;
+		if (!Recognition?.available || !('processLocally' in Recognition.prototype)) {
+			reportError(messages.offlineSpeechUnavailable || 'On-device speech recognition is unavailable in this browser.');
+			return false;
+		}
+		const options = { langs: [targetLang], processLocally: true };
+		const status = await Recognition.available(options);
+		if (session.stopped || captionsSession !== session || session.language !== targetLang) return false;
+		if (status === 'available') return true;
+		if (status === 'unavailable') {
+			reportError((messages.offlineSpeechUnsupported || 'Offline speech model unavailable ($1).').replace('$1', targetLang));
+			return false;
+		}
+		const dlText = '⏳ ' + (messages.downloading || 'Downloading $1…').replace('$1', targetLang);
+		logToTab(`offline-pack-downloading | lang=${targetLang} | status=${status}`);
+		sendUpdate('loading', dlText, false);
+		session.installingOfflinePack = true;
+		let installed = false;
+		try {
+			installed = await Recognition.install(options);
+		} finally {
+			session.installingOfflinePack = false;
+		}
+		if (session.stopped || captionsSession !== session || session.language !== targetLang) return false;
+		if (!installed) {
+			reportError((messages.offlineSpeechInstallFailed || 'Speech language pack installation failed: $1').replace('$1', targetLang));
+			return false;
+		}
+		logToTab(`offline-pack-ready | lang=${targetLang}`);
+		// Reset state so recognition starts fresh on live audio right after download.
+		session.lastSentText = '';
+		sendUpdate('loading', messages.captionsLoading || 'Loading captions…', false);
+		return true;
+	}
+
+	async function startRecognitionInstance(reason = 'init') {
+		if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live') {
+			logToTab(`skip-start | reason=${reason} | stopped=${session.stopped} | trackState=${audioTrack.readyState}`, 'warn');
+			return;
+		}
+		const targetLang = session.language;
+		if (nativeLocal) {
+			try {
+				const ready = await ensureOfflineSpeechPack(targetLang);
+				if (!ready) return;
+			} catch (error) {
+				reportError(`${error.name}: ${error.message}`);
+				return;
+			}
+			if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live' || session.language !== targetLang) {
+				return;
+			}
+		}
+		if (audioContext.state === 'suspended') {
+			await audioContext.resume().catch(() => {});
+		}
+		await teardownRecognitionForRestart(session);
+		if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live' || session.language !== targetLang) {
+			return;
+		}
+
+		const instanceId = ++session.instanceId;
+		// Feed SpeechRecognition via a dedicated Web Audio MediaStreamDestinationNode
+		// so restarting/aborting recognition NEVER touches or stops the raw tabCapture track!
+		const recognitionDest = audioContext.createMediaStreamDestination();
+		sourceNode.connect(recognitionDest);
+		session.recognitionDest = recognitionDest;
+		const recognitionTrack = recognitionDest.stream.getAudioTracks()[0];
+
 		const recognition = new Recognition();
 		recognition.lang = session.language;
 		recognition.continuous = true;
 		recognition.interimResults = true;
 		if (nativeLocal) recognition.processLocally = true;
 		session.recognition = recognition;
+		const startedAt = Date.now();
+		session.lastResultAt = startedAt;
+		session.lastTextChangeAt = startedAt;
+		session.lastEmitAt = startedAt;
+		session.loudSinceAt = 0;
+		session.cueStartedAt = 0;
+		session.lastSeenTranscript = '';
+		session.pendingPauseFlush = null;
+		session.lastDebug = { cueStart: 0, resultsLen: 0, emittedOffset: 0, interimChars: 0, interimPreview: '' };
 		let cueStartIndex = 0;
 		let emittedWordsInInterim = 0;
 
-		recognition.onstart = () => {};
+		recognition.onstart = () => {
+			logToTab(`recognition-onstart | instance=${instanceId} | reason=${reason} | lang=${session.language}`);
+		};
 
 		recognition.onresult = event => {
-			if (session.stopped || captionsSession !== session) return;
+			if (session.stopped || captionsSession !== session || session.recognition !== recognition) return;
+			const now = Date.now();
+			session.lastResultAt = now;
+
+			// Skip empty non-final phantom slots if Chrome already finalized a later slot.
+			while (
+				cueStartIndex + 1 < event.results.length &&
+				!event.results[cueStartIndex]?.isFinal &&
+				!String(event.results[cueStartIndex]?.[0]?.transcript || '').trim() &&
+				event.results[cueStartIndex + 1]?.isFinal
+			) {
+				cueStartIndex++;
+				emittedWordsInInterim = 0;
+			}
 
 			// 1. Flush any newly finalized utterances cleanly as complete movie-style blocks.
 			let finalWords = [];
@@ -629,70 +900,197 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 				nextStart++;
 			}
 			if (nextStart > cueStartIndex) {
-				const remainingFinal = finalWords.slice(emittedWordsInInterim).join(' ').trim();
+				const safeOffset = Math.min(emittedWordsInInterim, finalWords.length);
+				const remainingFinal = finalWords.slice(safeOffset).join(' ').trim();
+				logToTab(`onresult-final | instance=${instanceId} | cue=${cueStartIndex}->${nextStart} | totalResults=${event.results.length} | finalWords=${finalWords.length} | emittedOffset=${emittedWordsInInterim} | remainingChars=${remainingFinal.length}`);
 				cueStartIndex = nextStart;
 				emittedWordsInInterim = 0;
+				session.lastSeenTranscript = '';
+				session.pendingPauseFlush = null;
 				if (remainingFinal) {
-					emitSubtitleBlock(remainingFinal);
+					session.lastTextChangeAt = now;
+					emitSubtitleBlock(remainingFinal, 'isFinal');
 				}
+				session.cueStartedAt = 0;
 			}
 
-			// 2. Prefer natural speech pauses (isFinal). Only split nonstop speech
-			//    once the buffered stable text exceeds ~115 chars, and break at
-			//    punctuation or before a natural conjunction.
+			// 2. Follow the speaker's actual voice pauses (audio VAD + speech pause under music).
+			//    During nonstop speech, break cleanly at punctuation or before a conjunction
+			//    once ~78 stable chars accumulate (or ~38 chars after 4.2s without an emit).
 			let interimText = '';
 			for (let i = cueStartIndex; i < event.results.length; i++) {
 				const seg = String(event.results[i]?.[0]?.transcript || '').trim();
 				if (seg) interimText += (interimText ? ' ' : '') + seg;
 			}
-			if (!interimText) return;
+			session.lastDebug = {
+				cueStart: cueStartIndex,
+				resultsLen: event.results.length,
+				emittedOffset: emittedWordsInInterim,
+				interimChars: interimText.length,
+				interimPreview: interimText.slice(0, 48)
+			};
+			if (!interimText) {
+				session.pendingPauseFlush = null;
+				return;
+			}
+			if (interimText !== session.lastSeenTranscript) {
+				session.lastSeenTranscript = interimText;
+				session.lastTextChangeAt = now;
+			}
+			if (!session.cueStartedAt) session.cueStartedAt = now;
 
 			const words = interimText.split(/\s+/);
-			const unstableTail = 3;
-			const stableEnd = words.length - unstableTail;
-			if (stableEnd <= emittedWordsInInterim) return;
+			if (words.length < emittedWordsInInterim) {
+				logToTab(`interim-shrunk-clamp | instance=${instanceId} | prevEmitted=${emittedWordsInInterim} | wordsNow=${words.length}`);
+				emittedWordsInInterim = Math.max(0, words.length - 2);
+			}
 
-			const stableChunkWords = words.slice(emittedWordsInInterim, stableEnd);
-			const stableChunkText = stableChunkWords.join(' ');
-			// Keep at least ~40 chars buffered for the continuation up to isFinal
-			// so neither the early chunk nor the final remainder is a tiny orphan fragment.
-			if (stableChunkText.length >= 125) {
-				const breakCount = findNaturalClauseBreakIndex(stableChunkWords, 50, 82);
-				if (breakCount > 0) {
-					const clauseText = stableChunkWords.slice(0, breakCount).join(' ');
-					emittedWordsInInterim += breakCount;
-					emitSubtitleBlock(clauseText);
+			const unstableTail = 2;
+			const stableEnd = words.length - unstableTail;
+			if (stableEnd > emittedWordsInInterim) {
+				const stableChunkWords = words.slice(emittedWordsInInterim, stableEnd);
+				const stableChunkText = stableChunkWords.join(' ');
+				const sinceEmitMs = now - session.lastEmitAt;
+				if (stableChunkText.length >= 78 || (stableChunkText.length >= 38 && sinceEmitMs >= 4200)) {
+					const minBreak = stableChunkText.length >= 78 ? 36 : 20;
+					const breakCount = findNaturalClauseBreakIndex(stableChunkWords, minBreak, 72);
+					if (breakCount > 0) {
+						const clauseText = stableChunkWords.slice(0, breakCount).join(' ');
+						emittedWordsInInterim += breakCount;
+						emitSubtitleBlock(clauseText, stableChunkText.length >= 78 ? 'clause-break' : 'clause-pace');
+					}
 				}
 			}
+
+			// Register candidate for natural pause flush (audio silence OR speech pause under background music).
+			const remainingWords = words.slice(emittedWordsInInterim);
+			if (remainingWords.length >= 1) {
+				const snapshotLength = words.length;
+				const snapshotText = remainingWords.join(' ');
+				const prevPending = session.pendingPauseFlush;
+				const capturedAt = (prevPending && prevPending.text === snapshotText) ? prevPending.capturedAt : now;
+				session.pendingPauseFlush = {
+					text: snapshotText,
+					wordCount: remainingWords.length,
+					capturedAt,
+					flush: (flushReason = 'audio-pause') => {
+						if (session.stopped || captionsSession !== session || session.recognition !== recognition) return;
+						if (emittedWordsInInterim < snapshotLength && snapshotText) {
+							emittedWordsInInterim = snapshotLength;
+							emitSubtitleBlock(snapshotText, flushReason);
+							session.cueStartedAt = 0;
+						}
+					}
+				};
+			} else {
+				session.pendingPauseFlush = null;
+			}
+			session.lastDebug.emittedOffset = emittedWordsInInterim;
 		};
 
 		recognition.onerror = event => {
-			if (session.stopped || captionsSession !== session) return;
+			if (session.stopped || captionsSession !== session || session.recognition !== recognition) return;
+			logToTab(`recognition-onerror | instance=${instanceId} | error=${event.error}`, event.error === 'no-speech' || event.error === 'aborted' ? 'log' : 'warn');
 			if (event.error === 'no-speech' || event.error === 'aborted') return;
 			if (nativeLocal && event.error === 'language-not-supported') {
 				const msg = (messages.offlineSpeechUnsupported || 'Offline speech model unavailable ($1).').replace('$1', language);
 				reportError(msg);
 				return;
 			}
-			reportError(`Speech recognition error: ${event.error}`);
+			if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+				reportError(`Speech recognition error: ${event.error}`);
+				return;
+			}
+			// Transient error (e.g. network, audio-capture): recover automatically instead of freezing!
+			clearTimeout(session.restartTimer);
+			session.restartTimer = setTimeout(() => startRecognitionInstance(`error-${event.error}`), 400);
 		};
 
 		recognition.onend = () => {
-			if (session.stopped || captionsSession !== session) return;
+			if (session.stopped || captionsSession !== session || session.recognition !== recognition) return;
+			logToTab(`recognition-onend | instance=${instanceId} | trackState=${audioTrack.readyState}`);
 			if (audioTrack.readyState === 'live') {
 				clearTimeout(session.restartTimer);
-				session.restartTimer = setTimeout(startRecognitionInstance, 150);
+				session.restartTimer = setTimeout(() => startRecognitionInstance('onend'), 150);
 			}
 		};
 
 		try {
-			recognition.start(audioTrack);
+			recognition.start(recognitionTrack);
 		} catch (error) {
+			logToTab(`start-exception | instance=${instanceId} | error="${error.name}: ${error.message}"`, 'error');
 			reportError(`${error.name}: ${error.message}`);
 		}
 	}
 
-	startRecognitionInstance();
+	// Real-time audio VAD loop (every 120ms): tracks actual voice vs silence in the tab audio
+	// and also detects speaker pauses when background music keeps RMS above silence.
+	session.vadInterval = setInterval(() => {
+		if (session.stopped || captionsSession !== session || session.installingOfflinePack) return;
+		const now = Date.now();
+		const rms = measureAudioRms();
+		const threshold = Math.max(0.01, session.noiseFloor * 2.4);
+		if (rms > threshold) {
+			session.lastVoicedAt = now;
+		} else {
+			// Slowly track ambient noise floor during quiet moments.
+			session.noiseFloor = Math.max(0.002, Math.min(0.03, session.noiseFloor * 0.92 + rms * 0.08));
+		}
+		if (session.pendingPauseFlush) {
+			const pending = session.pendingPauseFlush;
+			const silentForMs = session.lastVoicedAt > 0 ? now - session.lastVoicedAt : 500;
+			const textIdleMs = now - pending.capturedAt;
+			const minAudioIdleMs = pending.wordCount === 1 ? 800 : 450;
+			const minMusicIdleMs = pending.wordCount === 1 ? 1500 : 1200;
+			if (rms <= threshold && silentForMs >= 420 && textIdleMs >= minAudioIdleMs) {
+				session.pendingPauseFlush = null;
+				pending.flush('audio-pause');
+			} else if (textIdleMs >= minMusicIdleMs) {
+				session.pendingPauseFlush = null;
+				pending.flush('speech-pause');
+			}
+		}
+	}, 120);
+
+	// Health monitor & watchdog: logs live audio RMS + recognition buffer state and auto-restarts
+	// if audio plays for >=8s with zero new words or zero emitted captions.
+	session.watchdogInterval = setInterval(() => {
+		if (session.stopped || captionsSession !== session || session.installingOfflinePack) return;
+		const now = Date.now();
+		const rms = measureAudioRms();
+		const sinceResultMs = now - session.lastResultAt;
+		const sinceChangeMs = now - session.lastTextChangeAt;
+		const sinceEmitMs = now - session.lastEmitAt;
+		const d = session.lastDebug || { cueStart: 0, resultsLen: 0, emittedOffset: 0, interimChars: 0, interimPreview: '' };
+		if (rms > 0.008) {
+			if (!session.loudSinceAt) session.loudSinceAt = now;
+			const loudDurationMs = now - session.loudSinceAt;
+			if (loudDurationMs >= 8000 && sinceEmitMs >= 8000 && sinceChangeMs >= 6500) {
+				logToTab(`watchdog-restart | reason=stalled-words | rms=${rms.toFixed(4)} | loudMs=${loudDurationMs} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | interimChars=${d.interimChars}`, 'warn');
+				session.loudSinceAt = 0;
+				startRecognitionInstance('watchdog-stall');
+				return;
+			}
+			if (loudDurationMs >= 11000 && sinceEmitMs >= 11000) {
+				if (session.pendingPauseFlush) {
+					const pending = session.pendingPauseFlush;
+					session.pendingPauseFlush = null;
+					pending.flush('watchdog-flush');
+					return;
+				}
+				logToTab(`watchdog-restart | reason=no-emit | rms=${rms.toFixed(4)} | loudMs=${loudDurationMs} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | interimChars=${d.interimChars}`, 'warn');
+				session.loudSinceAt = 0;
+				startRecognitionInstance('watchdog-no-emit');
+				return;
+			}
+		} else {
+			session.loudSinceAt = 0;
+		}
+		logToTab(`health | rms=${rms.toFixed(4)} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | emitted=${d.emittedOffset} | interimChars=${d.interimChars} | preview="${d.interimPreview}" | trackState=${audioTrack.readyState} | audioCtx=${audioContext.state}`);
+	}, 4000);
+
+	session.restartNow = startRecognitionInstance;
+	startRecognitionInstance('init');
 	return initialStartPromise;
 }
 
