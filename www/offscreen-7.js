@@ -422,8 +422,182 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		);
 		return true;
 	}
+	if (message.type === 'start-captions' && message.target === 'offscreen') {
+		startCaptionsSession(message).then(respond, error => respond({ error: error.message }));
+		return true;
+	}
+	if (message.type === 'stop-captions' && message.target === 'offscreen') {
+		stopCaptionsSession();
+		respond({ active: false });
+		return false;
+	}
 	return false;
 });
+
+let captionsSession = null;
+
+function formatCaptionWindow(text) {
+	const normalized = String(text || '').replace(/\s+/g, ' ').trim();
+	if (!normalized) return '';
+	const maxChars = 90;
+	if (normalized.length <= maxChars) return normalized;
+	const tail = normalized.slice(-maxChars);
+	const spaceIndex = tail.indexOf(' ');
+	return spaceIndex > 0 && spaceIndex < 20 ? tail.slice(spaceIndex + 1).trim() : tail.trim();
+}
+
+function stopCaptionsSession() {
+	if (!captionsSession) return;
+	const session = captionsSession;
+	captionsSession = null;
+	session.stopped = true;
+	clearTimeout(session.restartTimer);
+	clearTimeout(session.silenceTimer);
+	if (session.recognition) {
+		session.recognition.onresult = session.recognition.onerror = session.recognition.onend = null;
+		try { session.recognition.abort(); } catch (_) {}
+	}
+	if (session.stream) {
+		session.stream.getTracks().forEach(track => {
+			track.onended = null;
+			try { track.stop(); } catch (_) {}
+		});
+	}
+	if (session.audioContext) {
+		session.audioContext.close().catch(() => {});
+	}
+}
+
+async function startCaptionsSession({ tabId, streamId, language, nativeLocal, messages = {} }) {
+	stopCaptionsSession();
+
+	const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+	if (!Recognition) {
+		throw new Error(messages.captionsUnavailable || 'Tab speech recognition is unavailable in this browser.');
+	}
+
+	const stream = await navigator.mediaDevices.getUserMedia({
+		audio: {
+			mandatory: {
+				chromeMediaSource: 'tab',
+				chromeMediaSourceId: streamId
+			}
+		},
+		video: false
+	});
+
+	const audioTrack = stream.getAudioTracks()[0];
+	if (!audioTrack) {
+		stream.getTracks().forEach(track => track.stop());
+		throw new Error(messages.captionsNoAudio || 'No audio track was found in this tab.');
+	}
+
+	const audioContext = new AudioContext();
+	const sourceNode = audioContext.createMediaStreamSource(stream);
+	sourceNode.connect(audioContext.destination);
+
+	const session = {
+		tabId,
+		stream,
+		audioTrack,
+		audioContext,
+		recognition: null,
+		restartTimer: null,
+		silenceTimer: null,
+		lastSentText: '',
+		stopped: false
+	};
+	captionsSession = session;
+
+	function sendUpdate(state, text) {
+		if (session.stopped || captionsSession !== session) return;
+		chrome.runtime.sendMessage({
+			type: 'captions-update',
+			target: 'service-worker',
+			tabId: session.tabId,
+			state,
+			text
+		}).catch(() => {});
+	}
+
+	function reportError(errorText) {
+		if (session.stopped || captionsSession !== session) return;
+		stopCaptionsSession();
+		chrome.runtime.sendMessage({
+			type: 'captions-error',
+			target: 'service-worker',
+			tabId,
+			error: errorText
+		}).catch(() => {});
+	}
+
+	audioTrack.onended = () => {
+		if (captionsSession === session && !session.stopped) {
+			stopCaptionsSession();
+			chrome.runtime.sendMessage({
+				type: 'stop-captions'
+			}).catch(() => {});
+		}
+	};
+
+	function startRecognitionInstance() {
+		if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live') return;
+		const recognition = new Recognition();
+		recognition.lang = language || 'en-US';
+		recognition.continuous = true;
+		recognition.interimResults = true;
+		if (nativeLocal) recognition.processLocally = true;
+		session.recognition = recognition;
+
+		recognition.onresult = event => {
+			if (session.stopped || captionsSession !== session) return;
+			let combined = '';
+			for (let i = Math.max(0, event.results.length - 4); i < event.results.length; i++) {
+				const segment = event.results[i]?.[0]?.transcript || '';
+				if (segment) combined += (combined ? ' ' : '') + segment;
+			}
+			const captionText = formatCaptionWindow(combined);
+			if (!captionText) return;
+			clearTimeout(session.silenceTimer);
+			session.silenceTimer = setTimeout(() => {
+				session.lastSentText = '';
+				sendUpdate('idle', '');
+			}, 4000);
+			if (captionText !== session.lastSentText) {
+				session.lastSentText = captionText;
+				sendUpdate('active', captionText);
+			}
+		};
+
+		recognition.onerror = event => {
+			if (session.stopped || captionsSession !== session) return;
+			if (event.error === 'no-speech' || event.error === 'aborted') return;
+			if (nativeLocal && event.error === 'language-not-supported') {
+				const msg = (messages.offlineSpeechUnsupported || 'Offline speech model unavailable ($1).').replace('$1', language);
+				reportError(msg);
+				return;
+			}
+			reportError(`Speech recognition error: ${event.error}`);
+		};
+
+		recognition.onend = () => {
+			if (session.stopped || captionsSession !== session) return;
+			if (audioTrack.readyState === 'live') {
+				clearTimeout(session.restartTimer);
+				session.restartTimer = setTimeout(startRecognitionInstance, 150);
+			}
+		};
+
+		try {
+			recognition.start(audioTrack);
+		} catch (error) {
+			reportError(`${error.name}: ${error.message}`);
+		}
+	}
+
+	startRecognitionInstance();
+	return { active: true };
+}
 
 let activeDictationPort = null;
 chrome.runtime.onConnect.addListener(port => {

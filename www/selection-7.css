@@ -93,7 +93,48 @@
 }
 
 @media print {
-	.odyssey-floating-button { display: none !important; }
+	.odyssey-floating-button,
+	.speakleaf-captions-bar { display: none !important; }
+}
+
+.speakleaf-captions-bar {
+	position: fixed !important;
+	left: 50% !important;
+	bottom: 24px !important;
+	transform: translateX(-50%) !important;
+	margin: 0 !important;
+	max-width: min(680px, calc(100vw - 32px)) !important;
+	padding: 10px 16px !important;
+	background: rgb(30 30 35 / 70%) !important;
+	border: 1px solid rgba(255, 255, 255, 0.15) !important;
+	border-radius: 8px !important;
+	backdrop-filter: blur(8px) !important;
+	-webkit-backdrop-filter: blur(8px) !important;
+	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+	color: white !important;
+	font-family: Noto Sans, Arial, sans-serif !important;
+	font-size: 16px !important;
+	font-weight: 400 !important;
+	line-height: 1.45 !important;
+	text-align: center !important;
+	z-index: 2147483647 !important;
+	cursor: pointer !important;
+	user-select: none !important;
+	-webkit-user-select: none !important;
+	display: -webkit-box !important;
+	-webkit-line-clamp: 2 !important;
+	-webkit-box-orient: vertical !important;
+	overflow: hidden !important;
+	box-sizing: border-box !important;
+}
+
+.speakleaf-captions-bar[hidden] {
+	display: none !important;
+}
+
+.speakleaf-captions-bar[data-state="loading"] {
+	font-style: italic !important;
+	opacity: 0.9 !important;
 }
 
 ::highlight(ceres-pasted-text-10) { background-color: rgba(128, 128, 128, 0.350); }

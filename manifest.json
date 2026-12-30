@@ -9,6 +9,7 @@
 	"description": "__MSG_extensionDescription__",
 	"permissions": [
 		"activeTab",
+		"tabCapture",
 		"offscreen",
 		"storage",
 		"clipboardWrite",

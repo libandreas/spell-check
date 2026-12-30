@@ -138,8 +138,43 @@ if (typeof document === 'undefined') {
 		document.getElementById('close-settings').addEventListener('click', () => window.close());
 		const pageButton = document.getElementById('extract-page-button');
 		const desktopButton = document.getElementById('extract-text-button');
+		const captionsButton = document.getElementById('captions-button');
 		pageButton.addEventListener('click', extractText);
 		desktopButton.addEventListener('click', extractText);
+		if (captionsButton) {
+			const isGreek = /^el(?:[-_]|$)/i.test(document.documentElement.lang);
+			const startLabel = isGreek ? 'Ζωντανοί υπότιτλοι' : 'Live captions';
+			const stopLabel = isGreek ? 'Διακοπή ζωντανών υπότιτλων' : 'Stop live captions';
+			const updateCaptionsLabel = active => {
+				captionsButton.textContent = active ? stopLabel : startLabel;
+			};
+			try {
+				const { id: windowId } = await chrome.windows.getCurrent();
+				const [activeTab] = await chrome.tabs.query({ active: true, windowId });
+				if (activeTab?.id) {
+					const status = await chrome.runtime.sendMessage({ type: 'captions-status', tabId: activeTab.id });
+					updateCaptionsLabel(Boolean(status?.active));
+				}
+			} catch (_) {}
+			captionsButton.addEventListener('click', async () => {
+				captionsButton.disabled = true;
+				try {
+					removeError();
+					const { id: windowId } = await chrome.windows.getCurrent();
+					const result = await chrome.runtime.sendMessage({ type: 'toggle-captions', windowId });
+					if (result?.error) {
+						showCaptureError(result.error);
+					} else {
+						updateCaptionsLabel(Boolean(result?.active));
+						if (result?.active) window.close();
+					}
+				} catch (error) {
+					showCaptureError(error.message);
+				} finally {
+					captionsButton.disabled = false;
+				}
+			});
+		}
 		async function extractText(event) {
 			const fromPage = event.currentTarget === pageButton;
 			pageButton.disabled = desktopButton.disabled = true;

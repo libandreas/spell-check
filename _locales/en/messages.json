@@ -66,7 +66,7 @@
 	"ocrResultTitle": { "message": "Extracted text" },
 	"ocrCopied": { "message": "Text copied to clipboard." },
 	"ocrPageChanged": { "message": "The page changed. Select the area again." },
-	"ocrRestrictedPage": { "message": "This browser page does not allow page capture. Use “Read and translate screen” instead." },
+	"ocrRestrictedPage": { "message": "This browser page does not allow page capture. Use “Detect text from window” instead." },
 	"ocrReloadPage": { "message": "Refresh this page (F5) and try again." },
 	"trialEnded": { "message": "The free trial period has ended." },
 	"clearSelectionFailed": { "message": "Could not clear the selection in the embedded page." },
@@ -74,5 +74,11 @@
 	"ocrTranslated": { "message": "Translated text shown." },
 	"ocrOriginalShown": { "message": "Original text shown." },
 	"ocrCopy": { "message": "Copy" },
-	"ocrRetry": { "message": "Select again" }
+	"ocrRetry": { "message": "Select again" },
+	"captions": { "message": "Live captions" },
+	"stopCaptions": { "message": "Stop live captions" },
+	"captionsLoading": { "message": "Loading captions…" },
+	"captionsRestrictedPage": { "message": "Captions are not available on this browser page." },
+	"captionsNoAudio": { "message": "No audio track was found in this tab." },
+	"captionsUnavailable": { "message": "Tab speech recognition is unavailable in this browser." }
 }

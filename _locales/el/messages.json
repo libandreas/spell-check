@@ -66,7 +66,7 @@
 	"ocrResultTitle": { "message": "Αναγνωρισμένο κείμενο" },
 	"ocrCopied": { "message": "Το κείμενο αντιγράφηκε στο πρόχειρο." },
 	"ocrPageChanged": { "message": "Η σελίδα άλλαξε. Επίλεξε ξανά την περιοχή." },
-	"ocrRestrictedPage": { "message": "Αυτή η σελίδα του browser δεν επιτρέπει εξαγωγή από τη σελίδα. Χρησιμοποίησε «Διάβασμα και μετάφραση οθόνης»." },
+	"ocrRestrictedPage": { "message": "Αυτή η σελίδα του browser δεν επιτρέπει εξαγωγή από τη σελίδα. Χρησιμοποίησε «Ανίχνευση κειμένου από παράθυρο»." },
 	"ocrReloadPage": { "message": "Κάνε ανανέωση στη σελίδα (F5) και δοκίμασε ξανά." },
 	"trialEnded": { "message": "Η δωρεάν δοκιμαστική περίοδος έληξε." },
 	"clearSelectionFailed": { "message": "Δεν ήταν δυνατή η κατάργηση της επιλογής στην ενσωματωμένη σελίδα." },
@@ -74,5 +74,11 @@
 	"ocrTranslated": { "message": "Εμφανίζεται η μετάφραση." },
 	"ocrOriginalShown": { "message": "Εμφανίζεται το αρχικό κείμενο." },
 	"ocrCopy": { "message": "Αντιγραφή" },
-	"ocrRetry": { "message": "Νέα επιλογή" }
+	"ocrRetry": { "message": "Νέα επιλογή" },
+	"captions": { "message": "Ζωντανοί υπότιτλοι" },
+	"stopCaptions": { "message": "Διακοπή ζωντανών υπότιτλων" },
+	"captionsLoading": { "message": "Φορτώνουν οι υπότιτλοι…" },
+	"captionsRestrictedPage": { "message": "Οι υπότιτλοι δεν είναι διαθέσιμοι σε αυτή τη σελίδα του browser." },
+	"captionsNoAudio": { "message": "Δεν βρέθηκε ήχος σε αυτή την καρτέλα." },
+	"captionsUnavailable": { "message": "Η αναγνώριση ομιλίας καρτέλας δεν υποστηρίζεται σε αυτόν τον browser." }
 }

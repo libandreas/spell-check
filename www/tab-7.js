@@ -1206,7 +1206,50 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	});
 
 
+	let captionsBarElement = null;
+
+	function removeCaptionsBar() {
+		if (captionsBarElement) {
+			captionsBarElement.remove();
+			captionsBarElement = null;
+		}
+	}
+
+	function updateCaptionsBar(state, text) {
+		if (window !== window.top) return;
+		if (state === 'stopped') {
+			removeCaptionsBar();
+			return;
+		}
+		if (state === 'idle' || !text) {
+			if (captionsBarElement) captionsBarElement.hidden = true;
+			return;
+		}
+		if (!captionsBarElement || !captionsBarElement.isConnected) {
+			captionsBarElement = document.createElement('div');
+			captionsBarElement.id = 'speakleaf-captions-bar';
+			captionsBarElement.className = 'speakleaf-captions-bar';
+			captionsBarElement.setAttribute('role', 'status');
+			captionsBarElement.setAttribute('aria-live', 'polite');
+			captionsBarElement.title = 'Click to close captions';
+			captionsBarElement.addEventListener('click', () => {
+				removeCaptionsBar();
+				chrome.runtime.sendMessage({ type: 'stop-captions' }).catch(() => {});
+			});
+			(document.body || document.documentElement).appendChild(captionsBarElement);
+		}
+		captionsBarElement.hidden = false;
+		captionsBarElement.dataset.state = state;
+		captionsBarElement.textContent = text;
+	}
+
 	chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+		if (message.type === 'SPEAKLEAF_CAPTIONS_UPDATE') {
+			if (window !== window.top) return false;
+			updateCaptionsBar(message.state, message.text);
+			sendResponse({ ok: true });
+			return false;
+		}
 		if (message.type === 'SPEAKLEAF_PHONE_DICTATION') {
 			if (window !== window.top) return false;
 			(async () => {
