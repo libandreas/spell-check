@@ -139,49 +139,69 @@ if (typeof document === 'undefined') {
 		const pageButton = document.getElementById('extract-page-button');
 		const desktopButton = document.getElementById('extract-text-button');
 		const captionsButton = document.getElementById('captions-button');
+		const liveTranslationButton = document.getElementById('live-translation-button');
 		pageButton.addEventListener('click', extractText);
 		desktopButton.addEventListener('click', extractText);
 		if (captionsButton) {
 			const isGreek = /^el(?:[-_]|$)/i.test(document.documentElement.lang);
 			const startLabel = isGreek ? 'Ζωντανοί υπότιτλοι' : 'Live captions';
 			const stopLabel = isGreek ? 'Διακοπή ζωντανών υπότιτλων' : 'Stop live captions';
+			const startLiveTransLabel = isGreek ? 'Ζωντανή μετάφραση' : 'Live translation';
+			const stopLiveTransLabel = isGreek ? 'Διακοπή ζωντανής μετάφρασης' : 'Stop live translation';
 			const loadingLabel = isGreek ? 'Φόρτωση…' : 'Loading…';
 			let captionsActive = false;
-			const updateCaptionsLabel = active => {
+			let dubbingActive = false;
+			const updateCaptionButtons = (active, dubbing = false) => {
 				captionsActive = Boolean(active);
+				dubbingActive = captionsActive && Boolean(dubbing);
 				captionsButton.textContent = captionsActive ? stopLabel : startLabel;
 				captionsButton.classList.toggle('captions-active', captionsActive);
+				if (liveTranslationButton) {
+					liveTranslationButton.textContent = dubbingActive ? stopLiveTransLabel : startLiveTransLabel;
+					liveTranslationButton.classList.toggle('captions-active', dubbingActive);
+				}
 			};
 			try {
 				const { id: windowId } = await chrome.windows.getCurrent();
 				const [activeTab] = await chrome.tabs.query({ active: true, windowId });
 				if (activeTab?.id) {
 					const status = await chrome.runtime.sendMessage({ type: 'captions-status', tabId: activeTab.id });
-					updateCaptionsLabel(Boolean(status?.active));
+					updateCaptionButtons(Boolean(status?.active), Boolean(status?.dubbing));
 				}
 			} catch (_) {}
-			captionsButton.addEventListener('click', async () => {
-				const wasActive = captionsActive;
+			const runCaptionButton = async (button, liveTranslation) => {
+				const prevActive = captionsActive;
+				const prevDubbing = dubbingActive;
 				captionsButton.disabled = true;
-				captionsButton.textContent = loadingLabel;
+				if (liveTranslationButton) liveTranslationButton.disabled = true;
+				button.textContent = loadingLabel;
 				try {
 					removeError();
 					const { id: windowId } = await chrome.windows.getCurrent();
-					const result = await chrome.runtime.sendMessage({ type: 'toggle-captions', windowId });
+					const result = await chrome.runtime.sendMessage({
+						type: 'toggle-captions',
+						windowId,
+						liveTranslation
+					});
 					if (result?.error) {
-						updateCaptionsLabel(wasActive);
+						updateCaptionButtons(prevActive, prevDubbing);
 						showCaptureError(result.error);
 					} else {
-						updateCaptionsLabel(Boolean(result?.active));
-						if (result?.active) window.close();
+						updateCaptionButtons(Boolean(result?.active), Boolean(result?.dubbing));
+						if (liveTranslation ? result?.dubbing : result?.active) window.close();
 					}
 				} catch (error) {
-					updateCaptionsLabel(wasActive);
+					updateCaptionButtons(prevActive, prevDubbing);
 					showCaptureError(error.message);
 				} finally {
 					captionsButton.disabled = false;
+					if (liveTranslationButton) liveTranslationButton.disabled = false;
 				}
-			});
+			};
+			captionsButton.addEventListener('click', () => runCaptionButton(captionsButton, false));
+			if (liveTranslationButton) {
+				liveTranslationButton.addEventListener('click', () => runCaptionButton(liveTranslationButton, true));
+			}
 		}
 		async function extractText(event) {
 			const fromPage = event.currentTarget === pageButton;

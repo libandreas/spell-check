@@ -435,7 +435,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		if (captionsSession && !captionsSession.stopped && message.language && captionsSession.language !== message.language) {
 			captionsSession.language = message.language;
 			captionsSession.log?.(`language-switched | newLang=${message.language}`);
-			resetCaptionsSession();
+			resetCaptionsSession(false);
 		}
 		respond({ active: Boolean(captionsSession), language: captionsSession?.language || '' });
 		return false;
@@ -452,6 +452,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		respond({ ok: true });
 		return false;
 	}
+	if (message.type === 'captions-dub-speak' && message.target === 'offscreen') {
+		queueCaptionsDubSpeak(message);
+		respond({ ok: true });
+		return false;
+	}
+	if (message.type === 'captions-dub-stop' && message.target === 'offscreen') {
+		stopCaptionsDubPlayback();
+		respond({ ok: true });
+		return false;
+	}
 	if (message.type === 'stop-captions' && message.target === 'offscreen') {
 		stopCaptionsSession();
 		respond({ active: false });
@@ -462,6 +472,274 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
 let captionsSession = null;
 let desiredCaptionsGain = 1;
+let captionsDubSessionSeq = 0;
+let captionsDubSpeaking = false;
+let captionsPendingDub = null;
+let captionsDubAbort = null;
+let captionsDubVoiceTimer = null;
+let captionsDubGuardTimer = null;
+let captionsDubUtterance = null;
+let captionsDubVoicesListener = null;
+let captionsDubBaseCps = { browser: 14, lpc: 12.5 };
+let captionsDubDroppedCount = 0;
+
+function computeOffscreenDubRate(item, fromQueue = false) {
+	const engine = item.engine === 'lpc' ? 'lpc' : 'browser';
+	const baseCps = captionsDubBaseCps[engine] || 14;
+	const chars = Math.max(1, String(item.text || '').length);
+	const estimatedSecAt1x = chars / baseCps;
+
+	// Determine target speaking window from speaker's actual spoken duration (or live speed).
+	const spokenSec = item.spokenDurationMs > 0
+		? item.spokenDurationMs / 1000
+		: chars / Math.max(12, item.liveCps || 14);
+	// Reserve a small allowance for STT + translation latency + any queue waiting time.
+	const queuedWaitSec = item.queuedAt ? Math.max(0, (Date.now() - item.queuedAt) / 1000) : 0;
+	const latencyAllowanceSec = Math.min(0.8, ((item.latencyMs || 0) / 1000) * 0.5 + queuedWaitSec * 0.45);
+	const targetSec = Math.max(0.75, spokenSec - latencyAllowanceSec);
+
+	let rate = estimatedSecAt1x / targetSec;
+	// Catch-up boost when this phrase waited behind the previous one or replaced an older pending phrase.
+	if (fromQueue) rate += 0.14;
+	if (captionsDubDroppedCount > 0) {
+		rate += Math.min(0.22, captionsDubDroppedCount * 0.12);
+	}
+	// Strictly never slower than 1.00x, capped at 1.55x so speech stays clear and intelligible.
+	return Number(Math.max(1.0, Math.min(1.55, rate)).toFixed(2));
+}
+
+function recordOffscreenDubSpeed(engine, chars, usedRate, startedAt) {
+	if (!startedAt || chars < 8) return;
+	const elapsedSec = (Date.now() - startedAt) / 1000;
+	if (elapsedSec < 0.35 || elapsedSec > 30) return;
+	const key = engine === 'lpc' ? 'lpc' : 'browser';
+	const impliedBaseCps = Math.max(7, Math.min(24, chars / (elapsedSec * Math.max(1, usedRate))));
+	captionsDubBaseCps[key] = captionsDubBaseCps[key] * 0.65 + impliedBaseCps * 0.35;
+}
+
+function notifyCaptionsDubState(tabId, speaking) {
+	if (typeof tabId !== 'number') return;
+	chrome.runtime.sendMessage({
+		type: 'captions-dub-state',
+		target: 'service-worker',
+		tabId,
+		speaking: Boolean(speaking)
+	}).catch(() => {});
+}
+
+function stopCaptionsDubPlayback(notifyTabId = captionsSession?.tabId) {
+	captionsDubSessionSeq += 1;
+	captionsPendingDub = null;
+	captionsDubDroppedCount = 0;
+	const wasSpeaking = captionsDubSpeaking;
+	captionsDubSpeaking = false;
+	clearTimeout(captionsDubVoiceTimer);
+	captionsDubVoiceTimer = null;
+	clearTimeout(captionsDubGuardTimer);
+	captionsDubGuardTimer = null;
+	if (captionsDubVoicesListener && window.speechSynthesis) {
+		window.speechSynthesis.removeEventListener('voiceschanged', captionsDubVoicesListener);
+		captionsDubVoicesListener = null;
+	}
+	if (captionsDubAbort) {
+		const abortCtrl = captionsDubAbort;
+		captionsDubAbort = null;
+		try { abortCtrl.abort(); } catch (_) {}
+	}
+	if (captionsDubUtterance) {
+		captionsDubUtterance.onstart = captionsDubUtterance.onend = captionsDubUtterance.onerror = null;
+		captionsDubUtterance = null;
+	}
+	if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+		try { window.speechSynthesis.cancel(); } catch (_) {}
+	}
+	if (wasSpeaking) {
+		notifyCaptionsDubState(notifyTabId, false);
+	}
+}
+
+function playCaptionsDubItem(item, fromQueue = false) {
+	if (!captionsSession || captionsSession.stopped || !item?.text) {
+		captionsDubSpeaking = false;
+		notifyCaptionsDubState(item?.tabId, false);
+		return;
+	}
+	const seq = ++captionsDubSessionSeq;
+	captionsDubSpeaking = true;
+	notifyCaptionsDubState(item.tabId, true);
+
+	const languageCode = typeof getSpeechLanguageFromDetectedLanguage === 'function'
+		? getSpeechLanguageFromDetectedLanguage(item.lang || 'en')
+		: (item.lang || 'en-US');
+	const locale = languageCode === 'und' ? 'en-US' : languageCode;
+	const usedRate = computeOffscreenDubRate(item, fromQueue);
+	if (!fromQueue && captionsDubDroppedCount > 0) {
+		captionsDubDroppedCount = 0;
+	}
+	let speechStartedAt = 0;
+	captionsSession.log?.(`dubber-speak | engine=${item.engine} | lang=${locale} | rate=${usedRate} | baseCps=${(captionsDubBaseCps[item.engine] || 14).toFixed(1)} | chars=${item.text.length} | fromQueue=${fromQueue} | dropped=${captionsDubDroppedCount}`);
+
+	const finishOne = (completedNormally = false) => {
+		if (seq !== captionsDubSessionSeq) return;
+		if (completedNormally && speechStartedAt) {
+			recordOffscreenDubSpeed(item.engine, item.text.length, usedRate, speechStartedAt);
+		}
+		clearTimeout(captionsDubVoiceTimer);
+		captionsDubVoiceTimer = null;
+		clearTimeout(captionsDubGuardTimer);
+		captionsDubGuardTimer = null;
+		if (captionsDubVoicesListener && window.speechSynthesis) {
+			window.speechSynthesis.removeEventListener('voiceschanged', captionsDubVoicesListener);
+			captionsDubVoicesListener = null;
+		}
+		captionsDubAbort = null;
+		if (captionsDubUtterance) {
+			captionsDubUtterance.onstart = captionsDubUtterance.onend = captionsDubUtterance.onerror = null;
+			captionsDubUtterance = null;
+		}
+		if (captionsSession && !captionsSession.stopped && captionsPendingDub) {
+			const next = captionsPendingDub;
+			captionsPendingDub = null;
+			playCaptionsDubItem(next, true);
+			return;
+		}
+		captionsDubDroppedCount = 0;
+		captionsDubSpeaking = false;
+		notifyCaptionsDubState(item.tabId, false);
+	};
+
+	if (item.engine === 'lpc' && typeof playLpcReading === 'function') {
+		const abortCtrl = new AbortController();
+		captionsDubAbort = abortCtrl;
+		const lpcUtterance = {
+			engine: 'lpc',
+			text: item.text,
+			lang: languageCode,
+			rate: usedRate,
+			onstart: () => { speechStartedAt = Date.now(); }
+		};
+		playLpcReading(lpcUtterance, abortCtrl.signal).then(
+			() => finishOne(true),
+			error => {
+				if (!abortCtrl.signal.aborted) {
+					captionsSession?.log?.(`dubber-lpc-error | lang=${languageCode} | error="${error?.message || error}"`, 'warn');
+				}
+				finishOne(false);
+			}
+		);
+		return;
+	}
+
+	const synthesis = window.speechSynthesis;
+	if (!synthesis?.speak || typeof SpeechSynthesisUtterance !== 'function') {
+		captionsSession?.log?.('dubber-error | error="speechSynthesis unavailable in offscreen"', 'warn');
+		finishOne(false);
+		return;
+	}
+
+	let text = String(item.text);
+	const primary = typeof getPrimaryLanguageCode === 'function' ? getPrimaryLanguageCode(locale) : locale.split('-')[0].toLowerCase();
+	if ((primary === 'el' || primary === 'en') && /\d/.test(text) && typeof expandReadingNumbers === 'function') {
+		text = expandReadingNumbers(text, primary);
+	}
+
+	const speakUtterance = (targetLocale, allowFallback = true) => {
+		if (seq !== captionsDubSessionSeq) return;
+		const utterance = new SpeechSynthesisUtterance(text);
+		utterance.lang = targetLocale;
+		utterance.rate = usedRate;
+		captionsDubUtterance = utterance;
+		let started = false;
+
+		utterance.onstart = () => {
+			started = true;
+			speechStartedAt = Date.now();
+		};
+		utterance.onend = () => finishOne(true);
+		utterance.onerror = event => {
+			if (seq !== captionsDubSessionSeq) return;
+			const errCode = event?.error || 'unknown';
+			if (!started && allowFallback && primary !== 'en' &&
+				(errCode === 'voice-unavailable' || errCode === 'language-unavailable')) {
+				captionsSession?.log?.(`dubber-fallback | from=${targetLocale} | to=en-US | error=${errCode}`, 'warn');
+				speakUtterance('en-US', false);
+				return;
+			}
+			if (errCode !== 'canceled' && errCode !== 'interrupted') {
+				captionsSession?.log?.(`dubber-tts-error | lang=${targetLocale} | error=${errCode}`, 'warn');
+			}
+			finishOne(false);
+		};
+
+		const playWhenReady = () => {
+			if (seq !== captionsDubSessionSeq) return;
+			try {
+				const voices = synthesis.getVoices();
+				if (!voices.length) return;
+				clearTimeout(captionsDubVoiceTimer);
+				captionsDubVoiceTimer = null;
+				if (captionsDubVoicesListener) {
+					synthesis.removeEventListener('voiceschanged', captionsDubVoicesListener);
+					captionsDubVoicesListener = null;
+				}
+				if (typeof selectReadingVoice === 'function') {
+					selectReadingVoice(utterance, voices, targetLocale);
+				}
+				if (synthesis.speaking || synthesis.pending) {
+					synthesis.cancel();
+				}
+				synthesis.speak(utterance);
+				clearTimeout(captionsDubGuardTimer);
+				captionsDubGuardTimer = setTimeout(() => {
+					if (seq === captionsDubSessionSeq) {
+						captionsSession?.log?.(`dubber-guard-timeout | chars=${text.length}`, 'warn');
+						try { synthesis.cancel(); } catch (_) {}
+						finishOne(false);
+					}
+				}, Math.max(12000, text.length * 180));
+			} catch (error) {
+				captionsSession?.log?.(`dubber-speak-exception | error="${error?.message || error}"`, 'warn');
+				finishOne(false);
+			}
+		};
+
+		captionsDubVoiceTimer = setTimeout(() => {
+			if (seq === captionsDubSessionSeq) {
+				captionsSession?.log?.('dubber-voices-timeout | waitedMs=5000', 'warn');
+				finishOne(false);
+			}
+		}, 5000);
+		captionsDubVoicesListener = playWhenReady;
+		synthesis.addEventListener('voiceschanged', playWhenReady);
+		playWhenReady();
+	};
+
+	speakUtterance(locale, true);
+}
+
+function queueCaptionsDubSpeak({ tabId, text, lang, engine, spokenDurationMs, liveCps, latencyMs }) {
+	if (!captionsSession || captionsSession.stopped) return;
+	const clean = String(text || '').replace(/\s+/g, ' ').trim();
+	if (!clean) return;
+	const item = {
+		tabId: typeof tabId === 'number' ? tabId : captionsSession.tabId,
+		text: clean,
+		lang: lang || '',
+		engine: engine === 'lpc' ? 'lpc' : 'browser',
+		spokenDurationMs: Number(spokenDurationMs) || 0,
+		liveCps: Number(liveCps) || 0,
+		latencyMs: Number(latencyMs) || 0,
+		queuedAt: Date.now()
+	};
+	if (captionsDubSpeaking) {
+		if (captionsPendingDub) {
+			captionsDubDroppedCount += 1;
+		}
+		captionsPendingDub = item;
+		return;
+	}
+	playCaptionsDubItem(item, false);
+}
 
 const CAPTION_CLAUSE_STARTERS = new Set([
 	'and', 'but', 'or', 'so', 'because', 'while', 'when', 'where', 'which', 'that', 'who', 'if', 'although', 'though', 'however', 'then', 'since', 'until', 'unless', 'before', 'after',
@@ -498,6 +776,7 @@ function findNaturalClauseBreakIndex(words, minChars = 42, maxChars = 115) {
 }
 
 function stopCaptionsSession() {
+	stopCaptionsDubPlayback();
 	if (!captionsSession) return;
 	const session = captionsSession;
 	captionsSession = null;
@@ -567,7 +846,7 @@ function teardownRecognitionForRestart(session) {
 	});
 }
 
-function resetCaptionsSession() {
+function resetCaptionsSession(resetVolume = true) {
 	if (!captionsSession || captionsSession.stopped) return;
 	const session = captionsSession;
 	clearTimeout(session.restartTimer);
@@ -579,6 +858,13 @@ function resetCaptionsSession() {
 	session.lastTextChangeAt = Date.now();
 	session.lastEmitAt = Date.now();
 	session.lastDebug = { cueStart: 0, resultsLen: 0, emittedOffset: 0, interimChars: 0, interimPreview: '' };
+	if (resetVolume) {
+		stopCaptionsDubPlayback(session.tabId);
+		desiredCaptionsGain = 1;
+		if (session.outputGain && session.audioContext) {
+			session.outputGain.gain.setTargetAtTime(1, session.audioContext.currentTime, 0.05);
+		}
+	}
 	if (typeof session.log === 'function') {
 		session.log(`page-reload-reset | tabId=${session.tabId} | trackState=${session.audioTrack?.readyState}`);
 	}
@@ -942,7 +1228,7 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, in
 			const words = interimText.split(/\s+/);
 			if (words.length < emittedWordsInInterim) {
 				logToTab(`interim-shrunk-clamp | instance=${instanceId} | prevEmitted=${emittedWordsInInterim} | wordsNow=${words.length}`);
-				emittedWordsInInterim = Math.max(0, words.length - 2);
+				emittedWordsInInterim = words.length;
 			}
 
 			const unstableTail = 2;
@@ -1052,10 +1338,12 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, in
 		}
 	}, 120);
 
-	// Health monitor & watchdog: logs live audio RMS + recognition buffer state and auto-restarts
-	// if audio plays for >=8s with zero new words or zero emitted captions.
+	// Health monitor & watchdog: checks every 2s (logs health every 4s) and auto-restarts
+	// if audio plays for >=5.5s with zero new words or zero emitted captions.
+	let watchdogTick = 0;
 	session.watchdogInterval = setInterval(() => {
 		if (session.stopped || captionsSession !== session || session.installingOfflinePack) return;
+		watchdogTick += 1;
 		const now = Date.now();
 		const rms = measureAudioRms();
 		const sinceResultMs = now - session.lastResultAt;
@@ -1065,13 +1353,13 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, in
 		if (rms > 0.008) {
 			if (!session.loudSinceAt) session.loudSinceAt = now;
 			const loudDurationMs = now - session.loudSinceAt;
-			if (loudDurationMs >= 8000 && sinceEmitMs >= 8000 && sinceChangeMs >= 6500) {
+			if (loudDurationMs >= 5500 && sinceEmitMs >= 5500 && sinceChangeMs >= 4500) {
 				logToTab(`watchdog-restart | reason=stalled-words | rms=${rms.toFixed(4)} | loudMs=${loudDurationMs} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | interimChars=${d.interimChars}`, 'warn');
 				session.loudSinceAt = 0;
 				startRecognitionInstance('watchdog-stall');
 				return;
 			}
-			if (loudDurationMs >= 11000 && sinceEmitMs >= 11000) {
+			if (loudDurationMs >= 9000 && sinceEmitMs >= 9000) {
 				if (session.pendingPauseFlush) {
 					const pending = session.pendingPauseFlush;
 					session.pendingPauseFlush = null;
@@ -1086,8 +1374,10 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, in
 		} else {
 			session.loudSinceAt = 0;
 		}
-		logToTab(`health | rms=${rms.toFixed(4)} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | emitted=${d.emittedOffset} | interimChars=${d.interimChars} | preview="${d.interimPreview}" | trackState=${audioTrack.readyState} | audioCtx=${audioContext.state}`);
-	}, 4000);
+		if (watchdogTick % 2 === 0) {
+			logToTab(`health | rms=${rms.toFixed(4)} | sinceResultMs=${sinceResultMs} | sinceChangeMs=${sinceChangeMs} | sinceEmitMs=${sinceEmitMs} | resultsLen=${d.resultsLen} | cueStart=${d.cueStart} | emitted=${d.emittedOffset} | interimChars=${d.interimChars} | preview="${d.interimPreview}" | trackState=${audioTrack.readyState} | audioCtx=${audioContext.state}`);
+		}
+	}, 2000);
 
 	session.restartNow = startRecognitionInstance;
 	startRecognitionInstance('init');

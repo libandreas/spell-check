@@ -246,174 +246,6 @@ function cleanHtmlForSpeech(html) {
 	return cleanTextForSpeech(tempDiv.textContent);
 }
 
-const DETECTED_LANGUAGE_TO_SPEECH_LOCALE = Object.freeze({
-	ar: 'ar-SA',
-	bg: 'bg-BG',
-	bn: 'bn-IN',
-	cs: 'cs-CZ',
-	cy: 'cy-GB',
-	da: 'da-DK',
-	de: 'de-DE',
-	el: 'el-GR',
-	en: 'en-US',
-	es: 'es-ES',
-	et: 'et-EE',
-	eu: 'eu-ES',
-	fa: 'fa-IR',
-	fi: 'fi-FI',
-	fil: 'fil-PH',
-	fr: 'fr-FR',
-	gl: 'gl-ES',
-	gu: 'gu-IN',
-	he: 'he-IL',
-	hi: 'hi-IN',
-	hr: 'hr-HR',
-	hu: 'hu-HU',
-	hy: 'hy-AM',
-	id: 'id-ID',
-	is: 'is-IS',
-	it: 'it-IT',
-	ja: 'ja-JP',
-	jv: 'jv-ID',
-	ka: 'ka-GE',
-	kk: 'kk-KZ',
-	km: 'km-KH',
-	kn: 'kn-IN',
-	ko: 'ko-KR',
-	ky: 'ky-KG',
-	lo: 'lo-LA',
-	lt: 'lt-LT',
-	lv: 'lv-LV',
-	mk: 'mk-MK',
-	ml: 'ml-IN',
-	mn: 'mn-MN',
-	mr: 'mr-IN',
-	ms: 'ms-MY',
-	my: 'my-MM',
-	nb: 'nb-NO',
-	ne: 'ne-NP',
-	nl: 'nl-NL',
-	nn: 'nn-NO',
-	no: 'no-NO',
-	pa: 'pa-IN',
-	pl: 'pl-PL',
-	pt: 'pt-PT',
-	ro: 'ro-RO',
-	ru: 'ru-RU',
-	si: 'si-LK',
-	sk: 'sk-SK',
-	sl: 'sl-SI',
-	sq: 'sq-AL',
-	sr: 'sr-RS',
-	su: 'su-ID',
-	sv: 'sv-SE',
-	sw: 'sw-KE',
-	ta: 'ta-IN',
-	te: 'te-IN',
-	th: 'th-TH',
-	tl: 'fil-PH',
-	tr: 'tr-TR',
-	uk: 'uk-UA',
-	ur: 'ur-PK',
-	uz: 'uz-UZ',
-	vi: 'vi-VN',
-	zh: 'zh-CN',
-	'zh-Hant': 'zh-TW'
-});
-
-function getSpeechLanguageFromDetectedLanguage(languageCode, fallback = 'en-US') {
-	const normalizedLanguageCode = normalizeDetectedLanguageCode(languageCode);
-	if (!normalizedLanguageCode) {
-		return String(fallback || 'en-US');
-	}
-
-	const exactLocale = DETECTED_LANGUAGE_TO_SPEECH_LOCALE[normalizedLanguageCode];
-	if (exactLocale) {
-		return exactLocale;
-	}
-
-	const primaryCode = normalizedLanguageCode.split('-')[0];
-	return DETECTED_LANGUAGE_TO_SPEECH_LOCALE[primaryCode] || normalizedLanguageCode;
-}
-
-function selectReadingVoice(utterance, voices, locale) {
-	const primary = getPrimaryLanguageCode(locale);
-	const matches = voices.filter(voice => getPrimaryLanguageCode(voice.lang) === primary);
-	const voice = matches.find(voice => normalizeLanguageCode(voice.lang) === locale)
-		|| matches.find(voice => voice.default) || matches[0];
-	if (!voice && voices.length && primary !== 'en') {
-		return selectReadingVoice(utterance, voices, 'en-US');
-	}
-	utterance.lang = voice ? normalizeLanguageCode(voice.lang) : locale;
-	if (voice) utterance.voice = voice;
-}
-
-function expandReadingNumbers(text, language, lpc = false) {
-	const greek = language === 'el';
-	const units = greek
-		? 'μηδέν ένα δύο τρία τέσσερα πέντε έξι επτά οκτώ εννέα δέκα έντεκα δώδεκα δεκατρία δεκατέσσερα δεκαπέντε δεκαέξι δεκαεπτά δεκαοκτώ δεκαεννέα'.split(' ')
-		: 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
-	const tens = greek
-		? ['', '', 'είκοσι','τριάντα','σαράντα','πενήντα','εξήντα','εβδομήντα','ογδόντα','ενενήντα']
-		: ['', '', 'twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
-	const hundreds = ['','','διακόσια','τριακόσια','τετρακόσια','πεντακόσια','εξακόσια','επτακόσια','οκτακόσια','εννιακόσια'];
-	const feminine = {1:'μία',3:'τρεις',4:'τέσσερις',13:'δεκατρείς',14:'δεκατέσσερις'};
-
-	function cardinal(value, thousands = false) {
-		if (value < 20) return greek && thousands && feminine[value] ? feminine[value] : units[value];
-		if (value < 100) return tens[Math.floor(value / 10)] + (value % 10 ? ' ' + cardinal(value % 10, thousands) : '');
-		if (value < 1000) {
-			const digit = Math.floor(value / 100);
-			let head = units[digit] + ' hundred';
-			if (greek) {
-				head = digit === 1 ? (value === 100 ? 'εκατό' : 'εκατόν') : hundreds[digit];
-				if (thousands) head = head.replace(/σια$/, 'σιες');
-			}
-			return head + (value % 100 ? ' ' + cardinal(value % 100, thousands) : '');
-		}
-		const scale = value >= 1e9 ? 1e9 : value >= 1e6 ? 1e6 : 1000;
-		const count = Math.floor(value / scale);
-		let head;
-		if (!greek) head = cardinal(count) + (scale === 1000 ? ' thousand' : scale === 1e6 ? ' million' : ' billion');
-		else if (scale === 1000) head = count === 1 ? 'χίλια' : cardinal(count, true) + ' χιλιάδες';
-		else if (scale === 1e6) head = count === 1 ? 'ένα εκατομμύριο' : cardinal(count) + ' εκατομμύρια';
-		else head = count === 1 ? 'ένα δισεκατομμύριο' : cardinal(count) + ' δισεκατομμύρια';
-		return head + (value % scale ? ' ' + cardinal(value % scale) : '');
-	}
-
-	const pattern = /(?<![\p{L}\d])(?:(?:\+\d{1,3}[ -]?)?\d{3}[ -]\d{3}[ -]\d{4}|(?:[01]?\d|2[0-3]):[0-5]\d|€?[−-]?\d+(?:[.,]\d+)*(?:[ \u00a0]?[€%])?)(?![\p{L}\d])/gu;
-	return text.replace(pattern, (token, offset) => {
-		if (token.includes(':')) {
-			const [hour, minute] = token.split(':').map(Number);
-			if (!minute) return cardinal(hour) + (greek ? ' ακριβώς' : lpc ? ' o clock' : " o'clock");
-			return cardinal(hour) + (greek ? ' και ' : minute < 10 ? ' oh ' : ' ') + cardinal(minute);
-		}
-		const before = text.slice(Math.max(0, offset - 32), offset).toLowerCase();
-		const digits = token.replace(/\D/g, '');
-		if (/(?:pin|code|phone|tel|otp|κωδικός|κωδικοσ|κωδικό|κωδικος|τηλέφωνο|τηλεφωνο|τηλ|πιν)[:. ]*$/u.test(before)
-			|| before.endsWith('+') || /^\+/.test(token) || /^\d+[ -]\d/.test(token)
-			|| /^0\d/.test(token) || digits.length > 12 || /^(?:[26]\d{9}|1\d{10})$/.test(token)) {
-			return digits.split('').map(d => units[d]).join(' ');
-		}
-		const raw = token.replace(/[€% −-]/g, '').trim();
-		const grouped = greek ? /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/ : /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
-		const normalized = grouped.test(raw) ? raw.replace(greek ? /\./g : /,/g, '') : raw;
-		const parts = normalized.split(/[.,]/);
-		if (parts.length > 2) return token;
-		const [integer, fraction] = parts;
-		let result = /[−-]/.test(token) ? (greek ? 'μείον ' : 'minus ') : '';
-		result += cardinal(Number(integer));
-		if (fraction) {
-			result += greek ? ' κόμμα ' : ' point ';
-			result += greek && fraction.length === 2 && fraction[0] !== '0'
-				? cardinal(Number(fraction)) : [...fraction].map(d => units[d]).join(' ');
-		}
-		if (token.includes('%')) result += greek ? ' τοις εκατό' : ' percent';
-		if (token.includes('€')) result += greek ? ' ευρώ' : raw === '1' ? ' euro' : ' euros';
-		return result;
-	});
-}
-
 async function createReadingUtterance(text, language) {
 	const [engine, detected] = await Promise.all([
 		getStorageData(SPEECH_SYNTHESIS_KEY),
@@ -1210,8 +1042,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	const CAPTIONS_BOLD_KEY = '.skia/captions-bold.txt';
 	const CAPTIONS_TRANSLATE_ENABLED_KEY = '.skia/captions-translate-enabled.txt';
 	const CAPTIONS_TRANSLATE_LANG_KEY = '.skia/captions-translate-lang.txt';
-	const CAPTIONS_DUB_ENABLED_KEY = '.skia/captions-dub-enabled.txt';
-	const CAPTIONS_DUCK_GAIN = 0.03;
+	const CAPTIONS_DUCK_GAIN = 0.02;
 	const CAPTIONS_MIN_FONT = 18;
 	const CAPTIONS_MAX_FONT = 60;
 	const CAPTIONS_DEFAULT_FONT = 32;
@@ -1313,9 +1144,10 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 
 	async function resolveCaptionsLanguagePair(sampleText = '') {
 		const manualTarget = captionsTargetLang && captionsTargetLang !== 'auto' ? captionsTargetLang : '';
+		const speechPrimary = (captionsLastSourceLang || '').split(/[-_]/)[0].toLowerCase();
 		if (typeof resolveTranslateLanguagePair === 'function') {
 			const pair = await resolveTranslateLanguagePair(sampleText, {
-				sourceLanguage: sampleText ? undefined : (captionsLastSourceLang || undefined),
+				sourceLanguage: speechPrimary || undefined,
 				targetLanguage: manualTarget || undefined,
 				preventAutoFlip: Boolean(manualTarget)
 			});
@@ -1324,7 +1156,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			syncCaptionsTranslateControls();
 			return pair;
 		}
-		const fallbackSource = (captionsLastSourceLang || 'en').split(/[-_]/)[0].toLowerCase();
+		const fallbackSource = speechPrimary || 'en';
 		const fallbackTarget = manualTarget || (fallbackSource === (uiLanguage === 'el' ? 'el' : 'en') ? 'en' : (uiLanguage === 'el' ? 'el' : 'en'));
 		captionsResolvedSourceLang = fallbackSource;
 		captionsResolvedTargetLang = fallbackTarget;
@@ -1376,99 +1208,44 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		captionsDubSessionSeq += 1;
 		captionsPendingDub = null;
 		captionsDubSpeaking = false;
-		const controller = getGlobalSpeechController();
-		controller?.stop('live-dubber');
+		chrome.runtime.sendMessage({ type: 'captions-dub-stop' }).catch(() => {});
 	}
 
-	function computeAdaptiveDubRate() {
-		if (!captionsLiveCps) return 1.05;
-		// Adapt naturally to speaker tempo (~14 CPS -> 1.0x, slower -> 0.92x, faster -> up to 1.32x).
-		const rate = 0.85 + (captionsLiveCps / 14) * 0.18;
-		return Math.max(0.9, Math.min(1.32, Number(rate.toFixed(2))));
-	}
-
-	async function playLiveDubItem(item) {
-		if (!captionsDubEnabled || captionsLastState !== 'active' || !item?.text) {
-			captionsDubSpeaking = false;
-			return;
-		}
-		const controller = getGlobalSpeechController();
-		if (!controller) {
-			captionsDubSpeaking = false;
-			return;
-		}
-		const spokenText = typeof cleanTextForSpeech === 'function'
-			? cleanTextForSpeech(item.text)
-			: String(item.text).trim();
-		if (!spokenText) {
-			captionsDubSpeaking = false;
-			if (captionsPendingDub) {
-				const next = captionsPendingDub;
-				captionsPendingDub = null;
-				void playLiveDubItem(next);
-			}
-			return;
-		}
-
-		const seq = ++captionsDubSessionSeq;
-		captionsDubSpeaking = true;
-		try {
-			const utterance = await createReadingUtterance(spokenText, item.lang || undefined);
-			if (seq !== captionsDubSessionSeq || !captionsDubEnabled || captionsLastState !== 'active') {
-				captionsDubSpeaking = false;
-				return;
-			}
-			if (utterance && utterance.engine !== 'lpc') {
-				utterance.rate = computeAdaptiveDubRate();
-			}
-			const finishOne = () => {
-				if (seq !== captionsDubSessionSeq) return;
-				captionsDubSpeaking = false;
-				if (captionsDubEnabled && captionsLastState === 'active' && captionsPendingDub) {
-					const next = captionsPendingDub;
-					captionsPendingDub = null;
-					void playLiveDubItem(next);
-				}
-			};
-			utterance.onend = finishOne;
-			utterance.onerror = event => {
-				if (event?.error && event.error !== 'canceled' && event.error !== 'interrupted') {
-					console.warn(`[Captions][Dubber] Speech error: ${event.error}`);
-				}
-				finishOne();
-			};
-			controller.speak('live-dubber', utterance);
-		} catch (error) {
-			if (seq === captionsDubSessionSeq) {
-				captionsDubSpeaking = false;
-				console.warn(`[Captions][Dubber] Failed to speak caption: ${error?.message || error}`);
-			}
-		}
-	}
-
-	function speakLiveDubberText(text, lang) {
+	async function speakLiveDubberText(text, lang, timing = {}) {
 		if (!captionsDubEnabled || captionsLastState !== 'active') return;
-		const clean = String(text || '').replace(/\s+/g, ' ').trim();
-		if (!clean) return;
-		const item = { text: clean, lang: lang || '' };
-		if (captionsDubSpeaking) {
-			// Keep only the single latest phrase pending so voice stays tightly synced with live audio.
-			captionsPendingDub = item;
-			return;
-		}
-		void playLiveDubItem(item);
+		const spokenText = typeof cleanTextForSpeech === 'function'
+			? cleanTextForSpeech(text)
+			: String(text || '').replace(/\s+/g, ' ').trim();
+		if (!spokenText) return;
+		const seq = ++captionsDubSessionSeq;
+		let engine = 'browser';
+		try {
+			const savedEngine = await getStorageData(SPEECH_SYNTHESIS_KEY);
+			if (savedEngine === 'lpc') engine = 'lpc';
+		} catch (_) {}
+		if (seq !== captionsDubSessionSeq || !captionsDubEnabled || captionsLastState !== 'active') return;
+		chrome.runtime.sendMessage({
+			type: 'captions-dub-speak',
+			text: spokenText,
+			lang: lang || '',
+			engine,
+			spokenDurationMs: Number(timing.spokenDurationMs) || 0,
+			liveCps: Number(timing.liveCps) || 0,
+			latencyMs: Number(timing.latencyMs) || 0
+		}).catch(error => {
+			console.warn(`[Captions][Dubber] Offscreen speak failed: ${error?.message || error}`);
+		});
 	}
 
 	function loadCaptionsSettings() {
 		if (captionsSettingsPromise) return captionsSettingsPromise;
 		captionsSettingsPromise = (async () => {
 			try {
-				const [savedSize, savedBold, savedEnabled, savedLang, savedDub] = await Promise.all([
+				const [savedSize, savedBold, savedEnabled, savedLang] = await Promise.all([
 					getStorageData(CAPTIONS_FONT_SIZE_KEY),
 					getStorageData(CAPTIONS_BOLD_KEY),
 					getStorageData(CAPTIONS_TRANSLATE_ENABLED_KEY),
-					getStorageData(CAPTIONS_TRANSLATE_LANG_KEY),
-					getStorageData(CAPTIONS_DUB_ENABLED_KEY)
+					getStorageData(CAPTIONS_TRANSLATE_LANG_KEY)
 				]);
 				const parsedSize = Number(savedSize);
 				if (Number.isFinite(parsedSize) && parsedSize >= CAPTIONS_MIN_FONT && parsedSize <= CAPTIONS_MAX_FONT) {
@@ -1481,7 +1258,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 					captionsTargetLang = 'auto';
 				}
 				captionsTranslateEnabled = savedEnabled === '1';
-				applyCaptionsDubState(captionsTranslateEnabled && savedDub === '1');
+				applyCaptionsDubState(false);
 				await resolveCaptionsLanguagePair(captionsLastRawText);
 			} catch (error) {
 				console.warn(`[Captions] Failed to load settings: ${error?.message || error}`);
@@ -1558,6 +1335,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	}
 
 	function removeCaptionsBar() {
+		captionsDubEnabled = false;
 		stopLiveDubberSpeech();
 		clearTimeout(captionsCueTimer);
 		captionsCueTimer = null;
@@ -1655,7 +1433,6 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 				captionsTranslatorLoadingPair = '';
 				if (captionsDubEnabled) {
 					applyCaptionsDubState(false);
-					setStorageData(CAPTIONS_DUB_ENABLED_KEY, '0').catch(() => {});
 				}
 			}
 			syncCaptionsTranslateControls();
@@ -1727,10 +1504,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 				trigger_error(msg);
 				return;
 			}
-			const next = applyCaptionsDubState(!captionsDubEnabled);
-			setStorageData(CAPTIONS_DUB_ENABLED_KEY, next ? '1' : '0').catch(error => {
-				console.warn(`[Captions] Failed to save live dubbing setting: ${error?.message || error}`);
-			});
+			applyCaptionsDubState(!captionsDubEnabled);
 		});
 
 		const closeBtn = document.createElement('button');
@@ -1904,23 +1678,33 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	async function renderCaptionText(rawText, spokenDurationMs = captionsLastDurationMs, liveCps = captionsLiveCps) {
 		await loadCaptionsSettings();
 		if (!captionsBarElement || !captionsTextElement) return;
+
+		// Auto-correct SpeechRecognition language ONLY on substantial phrases (never 1-2 short words)
+		// when detected spoken text clearly mismatches recognition locale (e.g. el-GR on an English video).
+		const recPrimary = String(captionsLastSourceLang || '').split(/[-_]/)[0].toLowerCase();
+		const wordCount = String(rawText || '').trim().split(/\s+/).filter(Boolean).length;
+		const canCheckSpeechLang = typeof detectLanguage === 'function' && recPrimary &&
+			Date.now() - captionsLastAutoLangSwitchAt > 10000 &&
+			(wordCount >= 4 && rawText.length >= 20 || (recPrimary === 'el' && wordCount >= 3 && rawText.length >= 12 && !/[\u0370-\u03ff]/.test(rawText)));
+		if (canCheckSpeechLang) {
+			try {
+				const detectedLang = await detectLanguage(rawText);
+				const detectedPrimary = String(detectedLang || '').split(/[-_]/)[0].toLowerCase();
+				if (detectedPrimary && detectedPrimary !== recPrimary) {
+					const nextLocale = CAPTIONS_SPEECH_LOCALE_MAP[detectedPrimary];
+					if (nextLocale && nextLocale !== captionsLastSourceLang) {
+						captionsLastAutoLangSwitchAt = Date.now();
+						console.log(`[Captions] auto-switch-recognition-lang | from=${captionsLastSourceLang} | to=${nextLocale} | sample="${rawText.slice(0, 40)}"`);
+						captionsLastSourceLang = nextLocale;
+						chrome.runtime.sendMessage({ type: 'set-captions-source-language', language: nextLocale }).catch(() => {});
+					}
+				}
+			} catch (_) {}
+		}
+
+		if (!captionsBarElement || !captionsTextElement) return;
 		const pair = await resolveCaptionsLanguagePair(rawText);
 		if (!captionsBarElement || !captionsTextElement) return;
-
-		// Auto-correct SpeechRecognition language if detected spoken text clearly mismatches recognition locale
-		// (e.g. Greek recognition running on an English video whose page title was auto-translated).
-		const recPrimary = String(captionsLastSourceLang || '').split(/[-_]/)[0].toLowerCase();
-		const detectedPrimary = String(pair.sourceLanguageCode || '').split(/[-_]/)[0].toLowerCase();
-		if (rawText.length >= 12 && recPrimary && detectedPrimary && recPrimary !== detectedPrimary &&
-			Date.now() - captionsLastAutoLangSwitchAt > 10000) {
-			const nextLocale = CAPTIONS_SPEECH_LOCALE_MAP[detectedPrimary];
-			if (nextLocale && nextLocale !== captionsLastSourceLang) {
-				captionsLastAutoLangSwitchAt = Date.now();
-				console.log(`[Captions] auto-switch-recognition-lang | from=${captionsLastSourceLang} | to=${nextLocale} | sample="${rawText.slice(0, 40)}"`);
-				captionsLastSourceLang = nextLocale;
-				chrome.runtime.sendMessage({ type: 'set-captions-source-language', language: nextLocale }).catch(() => {});
-			}
-		}
 
 		if (!captionsTranslateEnabled || pair.sourceLanguageCode === pair.targetLanguageCode) {
 			captionsTranslateSeq += 1;
@@ -1938,17 +1722,30 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		}
 
 		const seq = ++captionsTranslateSeq;
+		const translateStartedAt = Date.now();
 		try {
 			const translated = String(await readyTranslator.translate(rawText) || '').trim();
 			if (seq !== captionsTranslateSeq || !captionsTextElement || captionsLastState !== 'active') return;
 			const finalDisplay = translated || rawText;
 			displayMovieSentence(finalDisplay, spokenDurationMs, liveCps);
 			if (translated) {
-				speakLiveDubberText(translated, pair.targetLanguageCode);
+				void speakLiveDubberText(translated, pair.targetLanguageCode, {
+					spokenDurationMs,
+					liveCps,
+					latencyMs: Math.max(0, Date.now() - translateStartedAt)
+				});
 			}
 		} catch (error) {
 			if (seq !== captionsTranslateSeq || !captionsTextElement || captionsLastState !== 'active') return;
-			console.warn(`[Captions] Translation failed: ${error?.message || error}`);
+			const errMsg = error?.message || String(error);
+			const runtimeKey = `runtime:${pair.sourceLanguageCode}->${pair.targetLanguageCode}`;
+			const now = Date.now();
+			const prev = captionsModelRetryState.get(runtimeKey);
+			if (!prev || prev.lastError !== errMsg || now - prev.notifiedAt >= 15000) {
+				captionsModelRetryState.set(runtimeKey, { retryAt: 0, lastError: errMsg, notifiedAt: now });
+				trigger_error(uiMessage('translationFailed', errMsg));
+			}
+			console.warn(`[Captions] Translation failed: ${errMsg}`);
 			displayMovieSentence(rawText, spokenDurationMs, liveCps);
 		}
 	}
@@ -1959,22 +1756,20 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			removeCaptionsBar();
 			return;
 		}
-		const wasStopped = captionsLastState === 'stopped';
 		captionsLastState = state;
 		if (language) captionsLastSourceLang = language;
 		if (durationMs > 0) captionsLastDurationMs = durationMs;
 		if (liveCps > 0) captionsLiveCps = liveCps;
 		ensureCaptionsBar();
-		loadCaptionsSettings().then(async () => {
-			if (!captionsBarElement) return;
-			if (wasStopped && captionsDubEnabled) {
-				applyCaptionsDubState(true);
-			}
-			const pair = await resolveCaptionsLanguagePair(captionsLastRawText);
-			if (captionsTranslateEnabled) {
-				getReadyCaptionsTranslator(pair.sourceLanguageCode, pair.targetLanguageCode);
-			}
-		});
+		if (state !== 'active') {
+			loadCaptionsSettings().then(async () => {
+				if (!captionsBarElement) return;
+				const pair = await resolveCaptionsLanguagePair('');
+				if (captionsTranslateEnabled) {
+					getReadyCaptionsTranslator(pair.sourceLanguageCode, pair.targetLanguageCode);
+				}
+			});
+		}
 		captionsBarElement.hidden = false;
 		captionsBarElement.dataset.state = state;
 
@@ -2031,6 +1826,35 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			if (message.level === 'error') console.error(message.text);
 			else if (message.level === 'warn') console.warn(message.text);
 			else console.log(message.text);
+			return false;
+		}
+		if (message.type === 'SPEAKLEAF_CAPTIONS_DUB_STATE') {
+			if (window !== window.top) return false;
+			captionsDubSpeaking = Boolean(message.speaking);
+			return false;
+		}
+		if (message.type === 'SPEAKLEAF_CAPTIONS_ENABLE_LIVE_TRANSLATION') {
+			if (window !== window.top) return false;
+			(async () => {
+				await loadCaptionsSettings();
+				ensureCaptionsBar();
+				captionsTranslateEnabled = true;
+				captionsModelRetryState.clear();
+				syncCaptionsTranslateControls();
+				setStorageData(CAPTIONS_TRANSLATE_ENABLED_KEY, '1').catch(() => {});
+				applyCaptionsDubState(true);
+				const pair = await resolveCaptionsLanguagePair(captionsLastRawText);
+				getReadyCaptionsTranslator(pair.sourceLanguageCode, pair.targetLanguageCode);
+				if (captionsLastState === 'active' && captionsLastRawText) {
+					void renderCaptionText(captionsLastRawText);
+				}
+			})().then(() => sendResponse({ ok: true }), error => sendResponse({ ok: false, error: error.message }));
+			return true;
+		}
+		if (message.type === 'SPEAKLEAF_CAPTIONS_DISABLE_DUB') {
+			if (window !== window.top) return false;
+			applyCaptionsDubState(false);
+			sendResponse({ ok: true });
 			return false;
 		}
 		if (message.type === 'SPEAKLEAF_CAPTIONS_UPDATE') {
