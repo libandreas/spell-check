@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy | Speak Leaf</title>
-<meta name="description" content="How Speak Leaf handles selected text, dictation, microphone access, translations, speech, screen captures and license information.">
+<meta name="description" content="How Speak Leaf handles selected text, dictation, microphone access, tab audio for live captions and dubbing, translations, speech, screen captures and license information.">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="contact-theme.css">
 <link rel="icon" href="../favicon-7.webp" type="image/webp">
@@ -44,7 +44,7 @@
 				<h1 class="text-1">How Speak Leaf handles your information</h1>
 			</div>
 			<article class="html">
-				<p>This privacy policy explains how Speak Leaf (browser extension, desktop app and companion web app) handles your data under EU data protection law (GDPR) and the Google Chrome Web Store User Data Policy. Last updated 30 December 2026.</p>
+				<p>This privacy policy explains how Speak Leaf (browser extension, desktop app and companion web app) handles your data under EU data protection law (GDPR) and the Google Chrome Web Store User Data Policy. Last updated 31 December 2026.</p>
 
 				<h2>1. Data Controller</h2>
 				<p><strong>Andreas Voukelatos</strong>, Greece.<br>
@@ -63,6 +63,10 @@
 				<p>Microphone access starts only when you click Dictate and grant permission, and stops as soon as you finish, press Escape or close the tab. Dictation runs directly through the speech recognition service of Google Chrome or your browser (locally offline or via your browser’s provider, depending on your settings).</p>
 				<p>The companion page used to connect your phone as a microphone is a static webpage with no backend service. We do not mediate audio transcription, we do not receive or store audio, and we do not operate speech-processing servers.</p>
 
+				<h3>Live captions and live dubbing (tab audio capture)</h3>
+				<p>Tab audio capture (<code>tabCapture</code>) starts only when you click <strong>Live captions</strong> or <strong>Live translation</strong> in the extension popup, and stops immediately when you stop captions, close the caption bar or close the tab. Captured tab audio is passed directly to your browser’s speech recognition service (locally offline when local speech recognition is enabled in Settings, or via your browser’s speech provider such as Google).</p>
+				<p>When live translation or live dubbing is active, captions are translated locally using your browser’s built-in translator and spoken locally via your browser’s voices or the bundled LPC synthesizer inside an isolated offscreen document. We do not use Gemini Live, LLMs or paid cloud AI APIs, and we do not receive, transmit to our own servers or store tab audio or caption transcripts. Caption appearance preferences (text size, bold, translation toggle and target language) are stored locally in your browser; live dubbing is not stored and always starts off until you enable it.</p>
+
 				<h3>Phone pairing, desktop app and Phone Speakers</h3>
 				<p>When you pair your phone by scanning a QR code or opening a pairing link, devices connect over encrypted WebRTC using local pairing details. In the desktop app, your phone’s browser transcribes speech and sends only the resulting text to type at your cursor. On Windows, Phone Speakers streams selected computer audio to your paired phone only while active.</p>
 
@@ -74,15 +78,15 @@
 
 				<h2>4. Purposes and Legal Bases (GDPR)</h2>
 				<ul>
-					<li><strong>Providing the features you request</strong> (Art. 6(1)(b) GDPR): spell checking, dictation, read aloud, translation, OCR and phone pairing.</li>
-					<li><strong>Your consent</strong> (Art. 6(1)(a) GDPR): microphone access, screen capture for OCR and optional Phone Speakers streaming, which you can revoke at any time in your browser or app settings.</li>
+					<li><strong>Providing the features you request</strong> (Art. 6(1)(b) GDPR): spell checking, dictation, read aloud, translation, live captions, live dubbing, OCR and phone pairing.</li>
+					<li><strong>Your consent</strong> (Art. 6(1)(a) GDPR): microphone access, tab audio capture for live captions and dubbing, screen capture for OCR and optional Phone Speakers streaming, all of which you can stop or revoke at any time in the extension, browser or app settings.</li>
 					<li><strong>Legitimate interests</strong> (Art. 6(1)(f) GDPR): license verification, preventing abuse and answering support requests.</li>
 				</ul>
 
 				<h2>5. Third-Party Services</h2>
 				<p>Only the specific external services required for optional features receive network data (such as your IP address):</p>
 				<ul>
-					<li><strong>Google / your browser provider:</strong> speech recognition (if online dictation is used), language pack downloads and Google STUN for WebRTC address discovery (<a href="https://policies.google.com/privacy">Google Privacy Policy</a>).</li>
+					<li><strong>Google / your browser provider:</strong> speech recognition (when online dictation or online live captions are used), language pack downloads and Google STUN for WebRTC address discovery (<a href="https://policies.google.com/privacy">Google Privacy Policy</a>).</li>
 					<li><strong>PeerJS:</strong> WebRTC signaling and encrypted relay when a direct connection between your phone and computer is unavailable (<a href="https://peerjs.com/docs/">PeerJS Docs</a>).</li>
 					<li><strong>QR Server:</strong> generates the pairing QR image and logs the request IP without storing code contents (<a href="https://goqr.me/api/doc/create-qr-code/">QR Server Docs</a>).</li>
 					<li><strong>Gumroad:</strong> verifies Gumroad license keys over HTTPS (<a href="https://gumroad.com/privacy">Gumroad Privacy Policy</a>).</li>
