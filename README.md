@@ -1,18 +1,26 @@
-﻿# Context-Aware Spell Checking and Multilingual Speech Synthesis
+﻿# Easier web browsing for everyone
 
-Select text in Chrome to check spelling, translate a passage, or hear it read aloud. Spelling and reading aloud work offline, and your text stays on your device.
-
-## Spell checking
-
-Check English and Greek in the same selection, even when you switch languages mid-sentence. Review highlighted corrections in place, including missing Greek accents and misplaced spaces.
-
-Spell checking is also available for Bulgarian, Danish, French, German, Indonesian, Portuguese, Romanian, Spanish, and Turkish.
+Accessibility and assistive tools designed for people who find reading, writing or typing difficult, including dyslexia, low vision, motor challenges or older adults. Listen to text on screen, fix spelling, dictate with your voice, translate in place and extract text from images. Core tools run locally on your device with no account or API key.
 
 ## Read aloud
 
-Listen to selected text or a translation in your preferred language. You can listen to passages that mix Greek and English without switching voices manually.
+Listen to selected text or a translation in your preferred language. Passages that switch between English and other languages play smoothly without changing voices manually.
 
-If **Listen in Greek** uses an English voice, your browser may lack a Greek voice. The same can happen with other languages. If a voice is missing, manually switch from **Browser** to **LPC** in the speech synthesis settings and try again.
+If a browser voice is missing for your preferred language, switch from **Browser** to **LPC** in the speech synthesis settings and try again.
+
+## Spell checking
+
+Highlight a word or a whole paragraph to fix typos, joined or split words and sentence capitalization directly in place, with every change clearly marked.
+
+Works offline in 11 languages: Bulgarian, Danish, English, French, German, Greek, Indonesian, Portuguese, Romanian, Spanish, and Turkish.
+
+## Dictation
+
+Click inside any text box and speak using your computer’s microphone or your phone, with optional offline speech recognition. With the desktop app (Windows, macOS, Linux), you can also dictate from your phone straight into any program on your computer.
+
+## Translate
+
+Write a reply in your language, select it and click **Translate** to replace it in place using your browser’s built-in translator (works offline for supported language pairs).
 
 ## Public source code and proprietary components
 
