@@ -156,6 +156,16 @@ if (!isExtensionContext) {
 	});
 
 	// Storage callbacks required by the shared license and trial manager on desktop.
+	window.parseMsgManagerTextRecord = function parseMsgManagerTextRecord(rawValue) {
+		const record = {};
+		for (const line of String(rawValue ?? '').split(/\r?\n/)) {
+			const separator = line.indexOf('=');
+			if (separator < 1) continue;
+			const key = line.slice(0, separator).trim();
+			if (key) record[key] = line.slice(separator + 1).trim();
+		}
+		return record;
+	};
 	window.initStorage = function initStorage() {
 		return window.localStorage;
 	};
