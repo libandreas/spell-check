@@ -677,6 +677,32 @@ main[tabindex]:focus-visible {
 	font-size: 1.65rem;
 }
 
+.qr-preview {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0.85rem auto 0.95rem;
+	padding: 0.75rem 0.95rem 0.65rem;
+	background: #ffffff;
+	border: 1px solid var(--border-soft, #dce5e8);
+	border-radius: 14px;
+}
+
+.qr-preview svg {
+	display: block;
+	width: 88px;
+	height: 88px;
+	color: #1f2d36;
+}
+
+.qr-preview figcaption {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: #465a65;
+	line-height: 1.3;
+}
+
 .product-audience-item p {
 	margin: 0;
 	font-size: 13pt;
