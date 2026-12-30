@@ -99,32 +99,29 @@
 
 .speakleaf-captions-bar {
 	position: fixed !important;
-	left: 50% !important;
-	bottom: 24px !important;
-	transform: translateX(-50%) !important;
+	left: 0 !important;
+	right: 0 !important;
+	bottom: 0 !important;
 	margin: 0 !important;
-	max-width: min(680px, calc(100vw - 32px)) !important;
-	padding: 10px 16px !important;
+	width: 100% !important;
+	max-width: 100% !important;
+	min-height: calc(var(--captions-font-size, 32px) * 2.7 + 20px) !important;
+	padding: 10px 18px !important;
 	background: rgb(30 30 35 / 70%) !important;
-	border: 1px solid rgba(255, 255, 255, 0.15) !important;
-	border-radius: 8px !important;
+	border: 0 !important;
+	border-top: 1px solid rgba(255, 255, 255, 0.15) !important;
+	border-radius: 0 !important;
 	backdrop-filter: blur(8px) !important;
 	-webkit-backdrop-filter: blur(8px) !important;
 	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
 	color: white !important;
 	font-family: Noto Sans, Arial, sans-serif !important;
-	font-size: 16px !important;
-	font-weight: 400 !important;
-	line-height: 1.45 !important;
-	text-align: center !important;
 	z-index: 2147483647 !important;
-	cursor: pointer !important;
-	user-select: none !important;
-	-webkit-user-select: none !important;
-	display: -webkit-box !important;
-	-webkit-line-clamp: 2 !important;
-	-webkit-box-orient: vertical !important;
-	overflow: hidden !important;
+	cursor: default !important;
+	display: grid !important;
+	grid-template-columns: minmax(16px, 1fr) minmax(0, 1024px) minmax(max-content, 1fr) !important;
+	align-items: center !important;
+	gap: 12px !important;
 	box-sizing: border-box !important;
 }
 
@@ -132,9 +129,117 @@
 	display: none !important;
 }
 
-.speakleaf-captions-bar[data-state="loading"] {
+.speakleaf-captions-text {
+	grid-column: 2 !important;
+	width: 100% !important;
+	max-width: 1024px !important;
+	margin: 0 auto !important;
+	color: #ffffff !important;
+	font-family: Noto Sans, Arial, sans-serif !important;
+	font-size: 32px !important;
+	font-weight: 400 !important;
+	line-height: 1.35 !important;
+	text-align: center !important;
+	white-space: pre-line !important;
+	cursor: text !important;
+	user-select: text !important;
+	-webkit-user-select: text !important;
+	display: -webkit-box !important;
+	-webkit-line-clamp: 2 !important;
+	-webkit-box-orient: vertical !important;
+	overflow: hidden !important;
+	box-sizing: border-box !important;
+}
+
+.speakleaf-captions-bar[data-state="loading"] .speakleaf-captions-text {
 	font-style: italic !important;
-	opacity: 0.9 !important;
+	opacity: 1 !important;
+}
+
+.speakleaf-captions-controls {
+	grid-column: 3 !important;
+	justify-self: end !important;
+	display: inline-flex !important;
+	align-items: center !important;
+	gap: 6px !important;
+	cursor: default !important;
+	user-select: none !important;
+	-webkit-user-select: none !important;
+}
+
+.speakleaf-captions-btn {
+	appearance: none !important;
+	width: 32px !important;
+	height: 32px !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	background: #ffffff !important;
+	color: #2a4cad !important;
+	border: 0 !important;
+	border-radius: 4px !important;
+	font-family: Noto Sans, Arial, sans-serif !important;
+	font-size: 18px !important;
+	font-weight: 600 !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	box-sizing: border-box !important;
+}
+
+.speakleaf-captions-btn:hover {
+	background: #eef2ff !important;
+}
+
+.speakleaf-captions-bold-btn {
+	font-size: 15px !important;
+	font-weight: 700 !important;
+}
+
+.speakleaf-captions-btn.active {
+	background: #fde8e8 !important;
+	color: #b42318 !important;
+}
+
+.speakleaf-captions-btn.active:hover {
+	background: #fbd5d5 !important;
+}
+
+.speakleaf-captions-select {
+	appearance: auto !important;
+	width: auto !important;
+	padding: 0 10px !important;
+	font-size: 14px !important;
+	font-weight: 400 !important;
+}
+
+.speakleaf-captions-select option {
+	background: #ffffff !important;
+	color: #2a4cad !important;
+}
+
+.speakleaf-captions-close-btn:hover {
+	background: #fde8e8 !important;
+	color: #b42318 !important;
+}
+
+@media (max-width: 768px) {
+	.speakleaf-captions-bar {
+		grid-template-columns: 1fr !important;
+		padding: 10px 12px !important;
+		gap: 8px !important;
+	}
+	.speakleaf-captions-spacer {
+		display: none !important;
+	}
+	.speakleaf-captions-text {
+		grid-column: 1 !important;
+	}
+	.speakleaf-captions-controls {
+		grid-column: 1 !important;
+		justify-self: end !important;
+	}
 }
 
 ::highlight(ceres-pasted-text-10) { background-color: rgba(128, 128, 128, 0.350); }

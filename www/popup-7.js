@@ -145,8 +145,12 @@ if (typeof document === 'undefined') {
 			const isGreek = /^el(?:[-_]|$)/i.test(document.documentElement.lang);
 			const startLabel = isGreek ? 'Ζωντανοί υπότιτλοι' : 'Live captions';
 			const stopLabel = isGreek ? 'Διακοπή ζωντανών υπότιτλων' : 'Stop live captions';
+			const loadingLabel = isGreek ? 'Φόρτωση…' : 'Loading…';
+			let captionsActive = false;
 			const updateCaptionsLabel = active => {
-				captionsButton.textContent = active ? stopLabel : startLabel;
+				captionsActive = Boolean(active);
+				captionsButton.textContent = captionsActive ? stopLabel : startLabel;
+				captionsButton.classList.toggle('captions-active', captionsActive);
 			};
 			try {
 				const { id: windowId } = await chrome.windows.getCurrent();
@@ -157,18 +161,22 @@ if (typeof document === 'undefined') {
 				}
 			} catch (_) {}
 			captionsButton.addEventListener('click', async () => {
+				const wasActive = captionsActive;
 				captionsButton.disabled = true;
+				captionsButton.textContent = loadingLabel;
 				try {
 					removeError();
 					const { id: windowId } = await chrome.windows.getCurrent();
 					const result = await chrome.runtime.sendMessage({ type: 'toggle-captions', windowId });
 					if (result?.error) {
+						updateCaptionsLabel(wasActive);
 						showCaptureError(result.error);
 					} else {
 						updateCaptionsLabel(Boolean(result?.active));
 						if (result?.active) window.close();
 					}
 				} catch (error) {
+					updateCaptionsLabel(wasActive);
 					showCaptureError(error.message);
 				} finally {
 					captionsButton.disabled = false;

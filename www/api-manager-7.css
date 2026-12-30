@@ -304,6 +304,15 @@
 	margin-top: 9px;
 }
 
+.spell-settings-popup button.api-input.captions-active {
+	background-color: #fde8e8;
+	color: #b42318;
+}
+
+.spell-settings-popup button.api-input.captions-active:hover {
+	background-color: #fbd5d5;
+}
+
 .language-help {
 	margin: 0 0 16px;
 }

@@ -436,14 +436,32 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
 let captionsSession = null;
 
-function formatCaptionWindow(text) {
-	const normalized = String(text || '').replace(/\s+/g, ' ').trim();
-	if (!normalized) return '';
-	const maxChars = 90;
-	if (normalized.length <= maxChars) return normalized;
-	const tail = normalized.slice(-maxChars);
-	const spaceIndex = tail.indexOf(' ');
-	return spaceIndex > 0 && spaceIndex < 20 ? tail.slice(spaceIndex + 1).trim() : tail.trim();
+const CAPTION_CLAUSE_STARTERS = new Set([
+	'and', 'but', 'or', 'so', 'because', 'while', 'when', 'where', 'which', 'that', 'who', 'if', 'although', 'though', 'however', 'then', 'since', 'until', 'unless', 'before', 'after',
+	'και', 'αλλά', 'όμως', 'γιατί', 'επειδή', 'όταν', 'ενώ', 'αν', 'εάν', 'ότι', 'πως', 'που', 'ώστε', 'αφού', 'μόλις', 'πριν', 'ή', 'ούτε', 'δηλαδή', 'οπότε'
+]);
+
+function findNaturalClauseBreakIndex(words, minChars = 42, maxChars = 115) {
+	let len = 0;
+	let bestPunctIndex = -1;
+	let bestConjIndex = -1;
+	let fallbackIndex = -1;
+	for (let i = 0; i < words.length; i++) {
+		len += (i > 0 ? 1 : 0) + words[i].length;
+		if (len < minChars) continue;
+		if (len > maxChars) break;
+		fallbackIndex = i + 1;
+		if (/[.!?;\u037e,]$/.test(words[i])) {
+			bestPunctIndex = i + 1;
+		}
+		const nextWord = (words[i + 1] || '').toLowerCase().replace(/^[^a-z\u0370-\u03ff]+|[^a-z\u0370-\u03ff]+$/g, '');
+		if (nextWord && CAPTION_CLAUSE_STARTERS.has(nextWord)) {
+			bestConjIndex = i + 1;
+		}
+	}
+	if (bestPunctIndex > 0) return bestPunctIndex;
+	if (bestConjIndex > 0) return bestConjIndex;
+	return fallbackIndex;
 }
 
 function stopCaptionsSession() {
@@ -453,8 +471,9 @@ function stopCaptionsSession() {
 	session.stopped = true;
 	clearTimeout(session.restartTimer);
 	clearTimeout(session.silenceTimer);
+	clearTimeout(session.holdTimer);
 	if (session.recognition) {
-		session.recognition.onresult = session.recognition.onerror = session.recognition.onend = null;
+		session.recognition.onstart = session.recognition.onresult = session.recognition.onerror = session.recognition.onend = null;
 		try { session.recognition.abort(); } catch (_) {}
 	}
 	if (session.stream) {
@@ -498,31 +517,76 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 
 	const session = {
 		tabId,
+		language: language || 'en-US',
 		stream,
 		audioTrack,
 		audioContext,
 		recognition: null,
 		restartTimer: null,
 		silenceTimer: null,
+		holdTimer: null,
 		lastSentText: '',
 		stopped: false
 	};
 	captionsSession = session;
 
-	function sendUpdate(state, text) {
+	function sendUpdate(state, text, isFinal = true) {
 		if (session.stopped || captionsSession !== session) return;
 		chrome.runtime.sendMessage({
 			type: 'captions-update',
 			target: 'service-worker',
 			tabId: session.tabId,
 			state,
-			text
+			text,
+			isFinal,
+			language: session.language
 		}).catch(() => {});
+	}
+
+	function emitSubtitleBlock(rawText) {
+		if (session.stopped || captionsSession !== session) return;
+		const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+		if (!clean || clean === session.lastSentText) return;
+		session.lastSentText = clean;
+		sendUpdate('active', clean, true);
+		settleInitialSuccess();
+	}
+
+	let resolveInitialStart;
+	let rejectInitialStart;
+	let initialSettled = false;
+	const initialStartPromise = new Promise((resolve, reject) => {
+		resolveInitialStart = resolve;
+		rejectInitialStart = reject;
+	});
+	const initialStartTimer = setTimeout(() => {
+		if (!initialSettled) {
+			initialSettled = true;
+			resolveInitialStart({ active: true });
+		}
+	}, 20000);
+
+	function settleInitialSuccess() {
+		if (initialSettled) return;
+		initialSettled = true;
+		clearTimeout(initialStartTimer);
+		resolveInitialStart({ active: true });
+	}
+
+	function settleInitialFailure(errorText) {
+		if (initialSettled) return;
+		initialSettled = true;
+		clearTimeout(initialStartTimer);
+		rejectInitialStart(new Error(errorText));
 	}
 
 	function reportError(errorText) {
 		if (session.stopped || captionsSession !== session) return;
 		stopCaptionsSession();
+		if (!initialSettled) {
+			settleInitialFailure(errorText);
+			return;
+		}
 		chrome.runtime.sendMessage({
 			type: 'captions-error',
 			target: 'service-worker',
@@ -543,29 +607,62 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 	function startRecognitionInstance() {
 		if (session.stopped || captionsSession !== session || audioTrack.readyState !== 'live') return;
 		const recognition = new Recognition();
-		recognition.lang = language || 'en-US';
+		recognition.lang = session.language;
 		recognition.continuous = true;
 		recognition.interimResults = true;
 		if (nativeLocal) recognition.processLocally = true;
 		session.recognition = recognition;
+		let cueStartIndex = 0;
+		let emittedWordsInInterim = 0;
+
+		recognition.onstart = () => {};
 
 		recognition.onresult = event => {
 			if (session.stopped || captionsSession !== session) return;
-			let combined = '';
-			for (let i = Math.max(0, event.results.length - 4); i < event.results.length; i++) {
-				const segment = event.results[i]?.[0]?.transcript || '';
-				if (segment) combined += (combined ? ' ' : '') + segment;
+
+			// 1. Flush any newly finalized utterances cleanly as complete movie-style blocks.
+			let finalWords = [];
+			let nextStart = cueStartIndex;
+			while (nextStart < event.results.length && event.results[nextStart]?.isFinal) {
+				const seg = String(event.results[nextStart]?.[0]?.transcript || '').trim();
+				if (seg) finalWords.push(...seg.split(/\s+/));
+				nextStart++;
 			}
-			const captionText = formatCaptionWindow(combined);
-			if (!captionText) return;
-			clearTimeout(session.silenceTimer);
-			session.silenceTimer = setTimeout(() => {
-				session.lastSentText = '';
-				sendUpdate('idle', '');
-			}, 4000);
-			if (captionText !== session.lastSentText) {
-				session.lastSentText = captionText;
-				sendUpdate('active', captionText);
+			if (nextStart > cueStartIndex) {
+				const remainingFinal = finalWords.slice(emittedWordsInInterim).join(' ').trim();
+				cueStartIndex = nextStart;
+				emittedWordsInInterim = 0;
+				if (remainingFinal) {
+					emitSubtitleBlock(remainingFinal);
+				}
+			}
+
+			// 2. Prefer natural speech pauses (isFinal). Only split nonstop speech
+			//    once the buffered stable text exceeds ~115 chars, and break at
+			//    punctuation or before a natural conjunction.
+			let interimText = '';
+			for (let i = cueStartIndex; i < event.results.length; i++) {
+				const seg = String(event.results[i]?.[0]?.transcript || '').trim();
+				if (seg) interimText += (interimText ? ' ' : '') + seg;
+			}
+			if (!interimText) return;
+
+			const words = interimText.split(/\s+/);
+			const unstableTail = 3;
+			const stableEnd = words.length - unstableTail;
+			if (stableEnd <= emittedWordsInInterim) return;
+
+			const stableChunkWords = words.slice(emittedWordsInInterim, stableEnd);
+			const stableChunkText = stableChunkWords.join(' ');
+			// Keep at least ~40 chars buffered for the continuation up to isFinal
+			// so neither the early chunk nor the final remainder is a tiny orphan fragment.
+			if (stableChunkText.length >= 125) {
+				const breakCount = findNaturalClauseBreakIndex(stableChunkWords, 50, 82);
+				if (breakCount > 0) {
+					const clauseText = stableChunkWords.slice(0, breakCount).join(' ');
+					emittedWordsInInterim += breakCount;
+					emitSubtitleBlock(clauseText);
+				}
 			}
 		};
 
@@ -596,7 +693,7 @@ async function startCaptionsSession({ tabId, streamId, language, nativeLocal, me
 	}
 
 	startRecognitionInstance();
-	return { active: true };
+	return initialStartPromise;
 }
 
 let activeDictationPort = null;

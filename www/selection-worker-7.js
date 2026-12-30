@@ -92,8 +92,31 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 		return true;
 	}
 	if (message.type === 'captions-status') {
-		respond({ active: typeof message.tabId === 'number' && activeCaptionsTabId === message.tabId });
-		return false;
+		const targetTabId = typeof message.tabId === 'number' ? message.tabId : sender.tab?.id;
+		const active = typeof targetTabId === 'number' && activeCaptionsTabId === targetTabId;
+		if (!active) {
+			respond({ active: false });
+			return false;
+		}
+		getUiCatalog().then(({ messages }) => {
+			const hasText = Boolean(activeCaptionsState.text);
+			respond({
+				active: true,
+				state: hasText ? activeCaptionsState.state : 'loading',
+				text: hasText ? activeCaptionsState.text : messages.captionsLoading,
+				isFinal: activeCaptionsState.isFinal,
+				language: activeCaptionsState.language
+			});
+		}, () => {
+			respond({
+				active: true,
+				state: activeCaptionsState.text ? activeCaptionsState.state : 'loading',
+				text: activeCaptionsState.text || 'Loading captions…',
+				isFinal: activeCaptionsState.isFinal,
+				language: activeCaptionsState.language
+			});
+		});
+		return true;
 	}
 	if (message.type === 'toggle-captions' && [chrome.runtime.getURL('www/popup.html'), chrome.runtime.getURL('www/popup-el.html')].includes(sender.url)) {
 		toggleTabCaptions(message.windowId).then(respond, error => respond({ error: error.message }));
@@ -105,10 +128,18 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 	}
 	if (message.type === 'captions-update' && message.target === 'service-worker' && !sender.tab) {
 		if (activeCaptionsTabId === message.tabId) {
+			activeCaptionsState = {
+				state: message.state,
+				text: message.text || '',
+				isFinal: Boolean(message.isFinal),
+				language: message.language || ''
+			};
 			chrome.tabs.sendMessage(message.tabId, {
 				type: 'SPEAKLEAF_CAPTIONS_UPDATE',
 				state: message.state,
-				text: message.text || ''
+				text: message.text || '',
+				isFinal: Boolean(message.isFinal),
+				language: message.language || ''
 			}, { frameId: 0 }).catch(() => {});
 		}
 		return false;
@@ -274,10 +305,12 @@ async function updateInterfaceLanguage() {
 }
 const NATIVE_LOCAL_SPEECH_STORAGE_KEY = '.skia/native-local-speech.txt';
 let activeCaptionsTabId = null;
+let activeCaptionsState = { state: 'stopped', text: '', isFinal: false, language: '' };
 
 async function stopTabCaptions() {
 	const previousTabId = activeCaptionsTabId;
 	activeCaptionsTabId = null;
+	activeCaptionsState = { state: 'stopped', text: '', isFinal: false, language: '' };
 	if (await chrome.offscreen.hasDocument()) {
 		await chrome.runtime.sendMessage({ type: 'stop-captions', target: 'offscreen' }).catch(() => {});
 	}
@@ -332,6 +365,7 @@ async function toggleTabCaptions(windowId) {
 
 		await ensureToolsDocument();
 		activeCaptionsTabId = tab.id;
+		activeCaptionsState = { state: 'loading', text: messages.captionsLoading, isFinal: false, language };
 		const result = await chrome.runtime.sendMessage({
 			type: 'start-captions',
 			target: 'offscreen',

@@ -1206,47 +1206,430 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 	});
 
 
+	const CAPTIONS_FONT_SIZE_KEY = '.skia/captions-font-size.txt';
+	const CAPTIONS_BOLD_KEY = '.skia/captions-bold.txt';
+	const CAPTIONS_TRANSLATE_LANG_KEY = '.skia/captions-translate-lang.txt';
+	const CAPTIONS_MIN_FONT = 18;
+	const CAPTIONS_MAX_FONT = 60;
+	const CAPTIONS_DEFAULT_FONT = 32;
+	const CAPTIONS_FONT_STEP = 4;
+	const CAPTIONS_LANGUAGE_OPTIONS = [
+		['off', 'Original'],
+		['el', 'Ελληνικά'],
+		['en', 'English'],
+		['de', 'Deutsch'],
+		['es', 'Español'],
+		['fr', 'Français'],
+		['it', 'Italiano'],
+		['pt', 'Português'],
+		['bg', 'Български'],
+		['da', 'Dansk'],
+		['he', 'עברית'],
+		['hu', 'Magyar'],
+		['id', 'Bahasa Indonesia'],
+		['ja', '日本語'],
+		['ro', 'Română'],
+		['tr', 'Türkçe'],
+		['zh', '中文']
+	];
+
 	let captionsBarElement = null;
+	let captionsTextElement = null;
+	let captionsBoldButton = null;
+	let captionsSelectElement = null;
+	let captionsFontSize = CAPTIONS_DEFAULT_FONT;
+	let captionsBold = false;
+	let captionsTargetLang = 'off';
+	let captionsSettingsPromise = null;
+	let captionsLastRawText = '';
+	let captionsLastSourceLang = '';
+	let captionsLastState = 'stopped';
+	let captionsTranslateSeq = 0;
+	let captionsTranslateTimer = null;
+	let captionsCueTimer = null;
+	let captionsCueQueue = [];
+	let captionsLastDisplayAt = 0;
+	let captionsLastHoldMs = 1500;
+	const CAPTIONS_CLAUSE_STARTERS = new Set([
+		'and', 'but', 'or', 'so', 'because', 'while', 'when', 'where', 'which', 'that', 'who', 'if', 'although', 'though', 'however', 'then', 'since', 'until', 'unless', 'before', 'after',
+		'και', 'αλλά', 'όμως', 'γιατί', 'επειδή', 'όταν', 'ενώ', 'αν', 'εάν', 'ότι', 'πως', 'που', 'ώστε', 'αφού', 'μόλις', 'πριν', 'ή', 'ούτε', 'δηλαδή', 'οπότε'
+	]);
+
+	function applyCaptionsFontSize(size) {
+		const clamped = Math.max(CAPTIONS_MIN_FONT, Math.min(CAPTIONS_MAX_FONT, Math.round(size)));
+		captionsFontSize = clamped;
+		if (captionsBarElement) {
+			captionsBarElement.style.setProperty('--captions-font-size', `${clamped}px`);
+		}
+		if (captionsTextElement) {
+			captionsTextElement.style.setProperty('font-size', `${clamped}px`, 'important');
+		}
+		return clamped;
+	}
+
+	function applyCaptionsBold(enabled) {
+		captionsBold = Boolean(enabled);
+		if (captionsTextElement) {
+			captionsTextElement.style.setProperty('font-weight', captionsBold ? '700' : '400', 'important');
+		}
+		if (captionsBoldButton) {
+			captionsBoldButton.classList.toggle('active', captionsBold);
+			captionsBoldButton.setAttribute('aria-pressed', captionsBold ? 'true' : 'false');
+		}
+		return captionsBold;
+	}
+
+	function loadCaptionsSettings() {
+		if (captionsSettingsPromise) return captionsSettingsPromise;
+		captionsSettingsPromise = (async () => {
+			try {
+				const [savedSize, savedBold, savedLang] = await Promise.all([
+					getStorageData(CAPTIONS_FONT_SIZE_KEY),
+					getStorageData(CAPTIONS_BOLD_KEY),
+					getStorageData(CAPTIONS_TRANSLATE_LANG_KEY)
+				]);
+				const parsedSize = Number(savedSize);
+				if (Number.isFinite(parsedSize) && parsedSize >= CAPTIONS_MIN_FONT && parsedSize <= CAPTIONS_MAX_FONT) {
+					applyCaptionsFontSize(parsedSize);
+				}
+				applyCaptionsBold(savedBold === '1');
+				if (typeof savedLang === 'string' && CAPTIONS_LANGUAGE_OPTIONS.some(([code]) => code === savedLang)) {
+					captionsTargetLang = savedLang;
+					if (captionsSelectElement) captionsSelectElement.value = savedLang;
+				}
+			} catch (error) {
+				console.warn(`[Captions] Failed to load settings: ${error?.message || error}`);
+			}
+		})();
+		return captionsSettingsPromise;
+	}
 
 	function removeCaptionsBar() {
+		clearTimeout(captionsTranslateTimer);
+		captionsTranslateTimer = null;
+		clearTimeout(captionsCueTimer);
+		captionsCueTimer = null;
+		captionsCueQueue = [];
+		captionsLastDisplayAt = 0;
+		captionsTranslateSeq += 1;
+		captionsLastRawText = '';
+		captionsLastState = 'stopped';
 		if (captionsBarElement) {
 			captionsBarElement.remove();
 			captionsBarElement = null;
+			captionsTextElement = null;
+			captionsBoldButton = null;
+			captionsSelectElement = null;
 		}
 	}
 
-	function updateCaptionsBar(state, text) {
+	function ensureCaptionsBar() {
+		if (captionsBarElement && captionsBarElement.isConnected) return;
+		const isGreekUi = /^el(?:[-_]|$)/i.test(uiLanguage || navigator.language || '');
+
+		captionsBarElement = document.createElement('div');
+		captionsBarElement.id = 'speakleaf-captions-bar';
+		captionsBarElement.className = 'speakleaf-captions-bar';
+		captionsBarElement.setAttribute('role', 'status');
+		captionsBarElement.setAttribute('aria-live', 'polite');
+
+		const spacer = document.createElement('div');
+		spacer.className = 'speakleaf-captions-spacer';
+		spacer.setAttribute('aria-hidden', 'true');
+
+		captionsTextElement = document.createElement('div');
+		captionsTextElement.className = 'speakleaf-captions-text';
+		applyCaptionsFontSize(captionsFontSize);
+
+		const controls = document.createElement('div');
+		controls.className = 'speakleaf-captions-controls';
+		controls.addEventListener('click', event => event.stopPropagation());
+		controls.addEventListener('mousedown', event => event.stopPropagation());
+
+		const decreaseBtn = document.createElement('button');
+		decreaseBtn.type = 'button';
+		decreaseBtn.className = 'speakleaf-captions-btn';
+		decreaseBtn.textContent = '−';
+		decreaseBtn.setAttribute('aria-label', isGreekUi ? 'Μείωση μεγέθους γραμμάτων' : 'Decrease text size');
+		decreaseBtn.title = isGreekUi ? 'Επιλέξτε μέγεθος (Μείωση)' : 'Text size (Decrease)';
+		decreaseBtn.addEventListener('click', () => {
+			const next = applyCaptionsFontSize(captionsFontSize - CAPTIONS_FONT_STEP);
+			setStorageData(CAPTIONS_FONT_SIZE_KEY, String(next)).catch(error => {
+				console.warn(`[Captions] Failed to save font size: ${error?.message || error}`);
+			});
+		});
+
+		const increaseBtn = document.createElement('button');
+		increaseBtn.type = 'button';
+		increaseBtn.className = 'speakleaf-captions-btn';
+		increaseBtn.textContent = '+';
+		increaseBtn.setAttribute('aria-label', isGreekUi ? 'Αύξηση μεγέθους γραμμάτων' : 'Increase text size');
+		increaseBtn.title = isGreekUi ? 'Επιλέξτε μέγεθος (Αύξηση)' : 'Text size (Increase)';
+		increaseBtn.addEventListener('click', () => {
+			const next = applyCaptionsFontSize(captionsFontSize + CAPTIONS_FONT_STEP);
+			setStorageData(CAPTIONS_FONT_SIZE_KEY, String(next)).catch(error => {
+				console.warn(`[Captions] Failed to save font size: ${error?.message || error}`);
+			});
+		});
+
+		captionsBoldButton = document.createElement('button');
+		captionsBoldButton.type = 'button';
+		captionsBoldButton.className = 'speakleaf-captions-btn speakleaf-captions-bold-btn';
+		captionsBoldButton.textContent = 'B';
+		captionsBoldButton.setAttribute('aria-label', isGreekUi ? 'Έντονα γράμματα' : 'Bold text');
+		captionsBoldButton.title = isGreekUi ? 'Έντονα γράμματα' : 'Bold text';
+		applyCaptionsBold(captionsBold);
+		captionsBoldButton.addEventListener('click', () => {
+			const next = applyCaptionsBold(!captionsBold);
+			setStorageData(CAPTIONS_BOLD_KEY, next ? '1' : '0').catch(error => {
+				console.warn(`[Captions] Failed to save bold setting: ${error?.message || error}`);
+			});
+		});
+
+		captionsSelectElement = document.createElement('select');
+		captionsSelectElement.id = 'speakleaf-captions-select';
+		captionsSelectElement.className = 'speakleaf-captions-btn speakleaf-captions-select';
+		captionsSelectElement.setAttribute('aria-label', isGreekUi ? 'Μετάφραση υπότιτλων' : 'Translate captions');
+		captionsSelectElement.title = isGreekUi ? 'Μετάφραση' : 'Translate';
+		for (const [code, label] of CAPTIONS_LANGUAGE_OPTIONS) {
+			const option = document.createElement('option');
+			option.value = code;
+			option.textContent = `🌍 ${code === 'off' ? (isGreekUi ? 'Αρχικό' : 'Original') : label}`;
+			captionsSelectElement.appendChild(option);
+		}
+		captionsSelectElement.value = captionsTargetLang;
+		captionsSelectElement.addEventListener('change', () => {
+			captionsTargetLang = captionsSelectElement.value || 'off';
+			setStorageData(CAPTIONS_TRANSLATE_LANG_KEY, captionsTargetLang).catch(error => {
+				console.warn(`[Captions] Failed to save translation language: ${error?.message || error}`);
+			});
+			clearTimeout(captionsTranslateTimer);
+			captionsTranslateTimer = null;
+			if (captionsLastState === 'active' && captionsLastRawText) {
+				void renderCaptionText(captionsLastRawText, captionsLastSourceLang, true, true);
+			} else if (captionsTargetLang !== 'off' && captionsLastSourceLang && typeof getOrCreateTranslateTranslator === 'function') {
+				getOrCreateTranslateTranslator(captionsLastSourceLang, captionsTargetLang).catch(() => {});
+			}
+		});
+
+		const closeBtn = document.createElement('button');
+		closeBtn.type = 'button';
+		closeBtn.className = 'speakleaf-captions-btn speakleaf-captions-close-btn';
+		closeBtn.textContent = '×';
+		closeBtn.setAttribute('aria-label', isGreekUi ? 'Κλείσιμο υπότιτλων' : 'Close captions');
+		closeBtn.title = isGreekUi ? 'Κλείσιμο υπότιτλων' : 'Close captions';
+		closeBtn.addEventListener('click', () => {
+			removeCaptionsBar();
+			chrome.runtime.sendMessage({ type: 'stop-captions' }).catch(() => {});
+		});
+
+		controls.append(decreaseBtn, increaseBtn, captionsBoldButton, captionsSelectElement, closeBtn);
+		captionsBarElement.append(spacer, captionsTextElement, controls);
+
+		(document.body || document.documentElement).appendChild(captionsBarElement);
+	}
+
+	function splitSentenceIntoMovieCues(text) {
+		const clean = String(text || '').replace(/\s+/g, ' ').trim();
+		if (!clean) return [];
+		const maxCueChars = 84;
+		if (clean.length <= maxCueChars) return [clean];
+
+		const words = clean.split(' ');
+		const cueCount = Math.ceil(clean.length / 78);
+		const cues = [];
+		let start = 0;
+
+		for (let part = 0; part < cueCount && start < words.length; part++) {
+			const remainingParts = cueCount - part;
+			const remainingWords = words.slice(start);
+			const remainingText = remainingWords.join(' ');
+			if (remainingParts === 1 || remainingText.length <= maxCueChars) {
+				cues.push(remainingText);
+				break;
+			}
+
+			const idealLen = Math.min(maxCueChars, Math.round(remainingText.length / remainingParts));
+			let len = 0;
+			let bestEnd = start + 1;
+			let bestScore = Infinity;
+
+			for (let i = start; i < words.length - 1; i++) {
+				len += (i > start ? 1 : 0) + words[i].length;
+				if (len > maxCueChars && i > start) break;
+				const distance = Math.abs(len - idealLen);
+				let bonus = 0;
+				if (/[.!?;\u037e]$/.test(words[i])) bonus -= 22;
+				else if (/[,:]$/.test(words[i])) bonus -= 14;
+				const nextWord = (words[i + 1] || '').toLowerCase().replace(/^[^a-z\u0370-\u03ff]+|[^a-z\u0370-\u03ff]+$/g, '');
+				if (nextWord && CAPTIONS_CLAUSE_STARTERS.has(nextWord)) bonus -= 10;
+				const score = distance + bonus;
+				if (score < bestScore) {
+					bestScore = score;
+					bestEnd = i + 1;
+				}
+			}
+
+			cues.push(words.slice(start, bestEnd).join(' '));
+			start = bestEnd;
+		}
+		return cues;
+	}
+
+	function formatBalancedCaptionLines(text) {
+		const clean = String(text || '').replace(/\s+/g, ' ').trim();
+		if (!clean) return '';
+		const maxLineChars = 42;
+		if (clean.length <= maxLineChars) return clean;
+		const words = clean.split(' ');
+		if (words.length < 2) return clean;
+
+		const target = clean.length / 2;
+		let bestIndex = 1;
+		let bestScore = Infinity;
+		let runningLen = 0;
+
+		for (let i = 0; i < words.length - 1; i++) {
+			runningLen += (i > 0 ? 1 : 0) + words[i].length;
+			const secondLen = clean.length - runningLen - 1;
+			const balanceDiff = Math.abs(runningLen - target);
+			const overflowPenalty = Math.max(0, runningLen - maxLineChars) * 6 + Math.max(0, secondLen - maxLineChars) * 6;
+			const punctuationBonus = /[,.;:!?\u037e]$/.test(words[i]) ? -12 : 0;
+			const nextWord = (words[i + 1] || '').toLowerCase().replace(/^[^a-z\u0370-\u03ff]+|[^a-z\u0370-\u03ff]+$/g, '');
+			const conjBonus = nextWord && CAPTIONS_CLAUSE_STARTERS.has(nextWord) ? -8 : 0;
+			const score = balanceDiff + overflowPenalty + punctuationBonus + conjBonus;
+			if (score < bestScore) {
+				bestScore = score;
+				bestIndex = i + 1;
+			}
+		}
+
+		return `${words.slice(0, bestIndex).join(' ')}\n${words.slice(bestIndex).join(' ')}`;
+	}
+
+	function pumpCaptionCueQueue() {
+		if (!captionsTextElement || captionsLastState !== 'active' || !captionsCueQueue.length || captionsCueTimer) return;
+		const elapsed = Date.now() - captionsLastDisplayAt;
+		const waitMs = captionsLastDisplayAt > 0 ? Math.max(0, captionsLastHoldMs - elapsed) : 0;
+		captionsCueTimer = setTimeout(() => {
+			captionsCueTimer = null;
+			if (!captionsTextElement || captionsLastState !== 'active' || !captionsCueQueue.length) return;
+			const nextCue = captionsCueQueue.shift();
+			captionsTextElement.textContent = formatBalancedCaptionLines(nextCue);
+			captionsLastDisplayAt = Date.now();
+			captionsLastHoldMs = Math.min(2600, Math.max(1300, Math.round(nextCue.length * 42)));
+			if (captionsCueQueue.length) pumpCaptionCueQueue();
+		}, waitMs);
+	}
+
+	function displayMovieSentence(finalText, immediate = false) {
+		if (!captionsTextElement || captionsLastState !== 'active') return;
+		const cues = splitSentenceIntoMovieCues(finalText);
+		if (!cues.length) return;
+		if (immediate) {
+			clearTimeout(captionsCueTimer);
+			captionsCueTimer = null;
+			captionsCueQueue = cues.slice(1);
+			captionsTextElement.textContent = formatBalancedCaptionLines(cues[0]);
+			captionsLastDisplayAt = Date.now();
+			captionsLastHoldMs = Math.min(2600, Math.max(1300, Math.round(cues[0].length * 42)));
+			if (captionsCueQueue.length) pumpCaptionCueQueue();
+			return;
+		}
+		captionsCueQueue.push(...cues);
+		if (captionsCueQueue.length > 3) {
+			captionsCueQueue = captionsCueQueue.slice(-3);
+		}
+		pumpCaptionCueQueue();
+	}
+
+	async function renderCaptionText(rawText, sourceLang, isFinal, immediate = false) {
+		await loadCaptionsSettings();
+		if (!captionsBarElement || !captionsTextElement) return;
+		const targetLang = captionsTargetLang;
+		const sourcePrimary = typeof getPrimaryLanguageCode === 'function'
+			? getPrimaryLanguageCode(sourceLang || '')
+			: String(sourceLang || '').split(/[-_]/)[0].toLowerCase();
+
+		if (targetLang === 'off' || (sourcePrimary && sourcePrimary === targetLang)) {
+			captionsTranslateSeq += 1;
+			displayMovieSentence(rawText, immediate);
+			return;
+		}
+
+		if (typeof translateWithOnDeviceApi !== 'function') {
+			displayMovieSentence(rawText, immediate);
+			return;
+		}
+
+		const seq = ++captionsTranslateSeq;
+		clearTimeout(captionsTranslateTimer);
+		captionsTranslateTimer = null;
+		try {
+			const translated = await translateWithOnDeviceApi(rawText, sourceLang || 'en', targetLang);
+			if (seq !== captionsTranslateSeq || !captionsTextElement || captionsLastState !== 'active') return;
+			displayMovieSentence(translated || rawText, immediate);
+		} catch (error) {
+			if (seq !== captionsTranslateSeq || !captionsTextElement || captionsLastState !== 'active') return;
+			console.warn(`[Captions] Translation failed: ${error?.message || error}`);
+			displayMovieSentence(rawText, immediate);
+		}
+	}
+
+	function updateCaptionsBar(state, text, isFinal = false, language = '') {
 		if (window !== window.top) return;
 		if (state === 'stopped') {
 			removeCaptionsBar();
 			return;
 		}
-		if (state === 'idle' || !text) {
-			if (captionsBarElement) captionsBarElement.hidden = true;
-			return;
-		}
-		if (!captionsBarElement || !captionsBarElement.isConnected) {
-			captionsBarElement = document.createElement('div');
-			captionsBarElement.id = 'speakleaf-captions-bar';
-			captionsBarElement.className = 'speakleaf-captions-bar';
-			captionsBarElement.setAttribute('role', 'status');
-			captionsBarElement.setAttribute('aria-live', 'polite');
-			captionsBarElement.title = 'Click to close captions';
-			captionsBarElement.addEventListener('click', () => {
-				removeCaptionsBar();
-				chrome.runtime.sendMessage({ type: 'stop-captions' }).catch(() => {});
-			});
-			(document.body || document.documentElement).appendChild(captionsBarElement);
-		}
+		captionsLastState = state;
+		if (language) captionsLastSourceLang = language;
+		ensureCaptionsBar();
+		void loadCaptionsSettings();
 		captionsBarElement.hidden = false;
 		captionsBarElement.dataset.state = state;
-		captionsBarElement.textContent = text;
+
+		if (state === 'idle' || !text) {
+			clearTimeout(captionsTranslateTimer);
+			captionsTranslateTimer = null;
+			captionsTranslateSeq += 1;
+			captionsLastRawText = '';
+			captionsTextElement.textContent = '';
+			return;
+		}
+
+		if (state === 'loading') {
+			captionsLastRawText = '';
+			captionsTextElement.textContent = text;
+			return;
+		}
+
+		captionsLastRawText = text;
+		void renderCaptionText(text, captionsLastSourceLang, isFinal);
+	}
+
+	async function restoreActiveCaptionsOnLoad() {
+		if (window !== window.top) return;
+		try {
+			const status = await chrome.runtime.sendMessage({ type: 'captions-status' });
+			if (status?.active) {
+				updateCaptionsBar(status.state || 'loading', status.text || uiMessage('captionsLoading'), status.isFinal, status.language);
+			}
+		} catch (_) {}
+	}
+
+	if (window === window.top) {
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', () => { void restoreActiveCaptionsOnLoad(); }, { once: true });
+		} else {
+			void restoreActiveCaptionsOnLoad();
+		}
 	}
 
 	chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 		if (message.type === 'SPEAKLEAF_CAPTIONS_UPDATE') {
 			if (window !== window.top) return false;
-			updateCaptionsBar(message.state, message.text);
+			updateCaptionsBar(message.state, message.text, message.isFinal, message.language);
 			sendResponse({ ok: true });
 			return false;
 		}
