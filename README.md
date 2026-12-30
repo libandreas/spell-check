@@ -1,6 +1,6 @@
 ﻿# Easier web browsing for everyone
 
-Accessibility and assistive tools designed for people who find reading, writing or typing difficult, including dyslexia, low vision, motor challenges or older adults. Listen to text on screen, fix spelling, dictate with your voice, translate in place and extract text from images. Core tools run locally on your device with no account or API key.
+Accessibility and assistive tools designed for people who find reading, writing, typing or following spoken audio difficult, including dyslexia, low vision, hearing loss, motor challenges or older adults. Listen to text on screen, follow live captions and live dubbing on any tab, fix spelling, dictate with your voice, translate in place and extract text from images. Core tools run locally on your device with no account or API key.
 
 ## Read aloud
 
@@ -21,6 +21,28 @@ Click inside any text box and speak using your computer’s microphone or your p
 ## Translate
 
 Write a reply in your language, select it and click **Translate** to replace it in place using your browser’s built-in translator (works offline for supported language pairs).
+
+## Live captions
+
+Turn on **Live captions** from the extension popup to display real-time subtitles on any browser tab playing audio, including videos, livestreams, podcasts, online courses, webinars and calls, without site-specific hacks or meeting bots.
+
+* **Movie-style readability**: Full-width translucent caption bar at the bottom of the page with balanced two-line cues, selectable text, and pacing that follows the speaker’s actual voice pauses and tempo.
+* **Live controls**: Adjust text size (`−` / `+`), toggle bold (`B`), and translate captions on the fly into your preferred language (with automatic language detection and a target language picker). Text size, bold and translation settings are saved automatically.
+* **Works locally**: Uses your browser’s speech recognition (with optional offline on-device recognition in Settings) and built-in on-device translation.
+
+## Live dubbing
+
+Start **Live translation** from the extension popup or click the speaker button on the captions bar to hear translated captions spoken aloud in real time over any tab playing audio.
+
+* **Clean audio separation**: Lowers the original tab audio while speaking the translation at full volume from an isolated offscreen audio context, preventing audio feedback into speech recognition.
+* **Adaptive speed**: Automatically adjusts speech speed upward (from `1.0x` up to `1.55x`, never slower than normal) to keep up with the speaker when translations run longer.
+* **Flexible voices**: Supports both your browser’s built-in speech synthesis voices and the bundled local **LPC** synthesizer.
+
+### Offline and nearly offline, with no paid AI APIs
+
+Most live video dubbing extensions stream your tab audio to external servers powered by paid cloud models such as Gemini Live, OpenAI Realtime, ElevenLabs, or third-party LLMs and cloud speech APIs. Those services typically require accounts, API keys, per-minute credits or monthly subscriptions, and route your audio through third-party backends.
+
+This extension uses **no Gemini Live, no LLM, no paid cloud API, no per-minute usage cap, and no backend server of our own**. Translation runs locally via the browser’s built-in on-device translator, and voice output runs locally through browser voices or the bundled LPC engine. When local offline speech recognition is enabled in Settings, live captions and live dubbing run **offline on your device**; when standard browser speech recognition is used, the workflow runs **nearly offline**, with only speech recognition handled directly by your browser’s speech provider.
 
 ## Public source code and proprietary components
 
