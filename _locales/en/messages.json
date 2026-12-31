@@ -51,7 +51,7 @@
 		"message": "Spell Check, Read Aloud, Dictate / Speak Leaf"
 	},
 	"extensionDescription": {
-		"message": "Dictate text, check spelling, translate, listen to text read aloud and copy text from images with OCR."
+		"message": "Read and write more easily with text-to-speech and spell check. Follow videos in your language with live captions or dubbing."
 	},
 	"dictate": { "message": "Dictate" },
 	"dictateWait": { "message": "Please wait…" },
