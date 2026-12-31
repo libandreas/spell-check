@@ -20,7 +20,8 @@
 - For unexplained Chrome extension errors such as undefined functions, mention that a script may be missing or outdated. Before speculative edits, ask the user to reload the extension at `chrome://extensions`, refresh affected tabs (F5), reopen the side panel if relevant and retry.
 - Include debug values in the console message string so they can be read without expanding an object.
 - Edit the target directly with `apply_patch`, even for previews. Create separate files or working copies only on explicit request. Preserve encoding, line endings, Greek text and emoji. Report and correct failed patches.
-- Never use subagents. Start a local server, open a browser or use external computer-control tools only when explicitly requested.
+- Start a local server, open a browser or use external computer-control tools only when explicitly requested.
+- When creating or editing images for a project, overwrite the target file directly for small fixes, or save a new copy in the same folder as the reference image for major changes.
 - Run builds, tasks or scripts only on explicit request. Permission to edit a script does not authorize execution.
 - You may query APIs, perform small diagnostic tests and investigate the workflow without a separate request. This does not authorize running project scripts, publishing, uploading or changing remote data. Run other post-edit checks only when explicitly requested.
 
