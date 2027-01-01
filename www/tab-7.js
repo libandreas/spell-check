@@ -7,9 +7,9 @@ const isExtensionContext = typeof chrome !== 'undefined' && Boolean(chrome.runti
 
 const DEFAULT_LANGUAGE_STORAGE_KEY = '.skia/language.txt';
 const APP_GUMROAD_PRODUCT_IDS = ['d_Dl_OOQ1VBU5kZc3p7p0A=='];
-const MSG_MANAGER_TRIAL_DAYS = 14;
-const APP_MARKETPLACE_PURCHASE_URL = 'https://andreaspa.gumroad.com/l/spell-check';
-const MSG_MANAGER_TRIAL_APP_NAME = 'Speak Leaf';
+const MSG_MANAGER_USAGE_LIMIT = 10;
+const MSG_MANAGER_RESET = 24 * 60 * 60 * 1000;
+const APP_MARKETPLACE_PURCHASE_URL = 'https://andreaspa.gumroad.com/l/speak-leaf';
 const APP_MARKETPLACE_REVIEW_URL = isExtensionContext
 	? `https://chromewebstore.google.com/detail/${chrome.runtime.id}?authuser=0`
 	: 'https://chromewebstore.google.com/detail/efdpbbahefidcplnbhgghgimfmfalhmd?authuser=0';
@@ -155,7 +155,11 @@ if (!isExtensionContext) {
 		if (reviewLink) reviewLink.href = APP_MARKETPLACE_REVIEW_URL;
 	});
 
-	// Storage callbacks required by the shared license and trial manager on desktop.
+	// Desktop uses local storage instead of the extension storage adapter.
+	window.MSG_MANAGER_USAGE_STORAGE_KEY = '.skia/check-usage.txt';
+	window.serializeMsgManagerTextRecord = function serializeMsgManagerTextRecord(record) {
+		return Object.entries(record).map(([key, value]) => `${key}=${value}`).join('\n');
+	};
 	window.parseMsgManagerTextRecord = function parseMsgManagerTextRecord(rawValue) {
 		const record = {};
 		for (const line of String(rawValue ?? '').split(/\r?\n/)) {
@@ -175,6 +179,13 @@ if (!isExtensionContext) {
 	window.setStorageData = function setStorageData(key, value) {
 		localStorage.setItem(key, value);
 	};
+}
+
+function formatAppUsage(remaining, reset) {
+	if (MSG_MANAGER_UI_LANGUAGE === 'el') {
+		return `Δωρεάν χρήσεις: ${remaining} από ${MSG_MANAGER_USAGE_LIMIT}.` + (reset ? ` Ανανέωση στις ${reset}.` : '');
+	}
+	return `${remaining} of ${MSG_MANAGER_USAGE_LIMIT} free uses left.` + (reset ? ` Resets ${reset}.` : '');
 }
 
 const FLOATING_TRANSLATE_LABEL_DEBOUNCE_MS = 2000;
@@ -644,7 +655,7 @@ async function handleVirtualListenAction(link, capturedSelection) {
 			trigger_notice(uiMessage('readFirst'));
 			return;
 		}
-		if (!await checkUserTrial()) {
+		if (!await checkUserUsage()) {
 			request.finish();
 			return;
 		}
@@ -703,7 +714,7 @@ async function handleVirtualTranslatedListenAction(link, selectionInfo, request)
 		trigger_notice(uiMessage('readFirst'));
 		return;
 	}
-	if (!await checkUserTrial()) return;
+	if (!await checkUserUsage()) return;
 	const descriptor = await getTranslatedListenButtonDescriptor();
 	if (translatedReading !== request) return;
 	activeTranslatedListenLink = link;
@@ -799,7 +810,7 @@ async function handleVirtualTranslateAction(link, selectionInfo) {
 			trigger_notice(uiMessage('translateFirst'));
 			return;
 		}
-		if (!await checkUserTrial()) return;
+		if (!await checkUserUsage()) return;
 		saveSelectionToLocalStorage();
 		activeTranslateLink = link;
 		if (link) link.innerText = loadingLabel;
@@ -869,7 +880,7 @@ async function handleDictateAction(link) {
 			throw new Error(uiMessage('placeCursor'));
 		}
 		const snapshot = { ...selection, range: selection.range?.cloneRange() };
-		if (cancelled || !await checkUserTrial()) return;
+		if (cancelled || !await checkUserUsage()) return;
 		const language = await getUserPreferredLanguage();
 		const nativeLocal = await getStorageData(NATIVE_LOCAL_SPEECH_KEY) === '1';
 		if (cancelled) return;
@@ -1884,8 +1895,14 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		}
 		if (message.type === 'SPEAKLEAF_PHONE_DICTATION') {
 			if (window !== window.top) return false;
+			let notice;
+			let sessionCounted = false;
 			(async () => {
-				if (!await checkUserTrial()) return { success: false, trialExpired: true };
+				if (message.action !== 'enter' && !message.sessionCounted) {
+					const allowed = await checkUserUsage(state => { notice = state; });
+					if (!allowed) return { success: false, usageBlocked: true };
+					sessionCounted = true;
+				}
 				const targetSelection = storedSelectionInfo?.type === 'remote-iframe' ? storedSelectionInfo : null;
 				if (message.action === 'enter') {
 					const activeEl = typeof getDeepActiveElement === 'function' ? getDeepActiveElement(document) : document.activeElement;
@@ -1918,7 +1935,10 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 					return { success: false, reason: noTarget ? 'no-editable-field' : 'typing-failed', error: result.message };
 				}
 				return { success: true };
-			})().then(sendResponse, error => sendResponse({ success: false, reason: 'typing-failed', error: error.message }));
+			})().then(
+				result => sendResponse({ ...result, notice, sessionCounted }),
+				error => sendResponse({ success: false, reason: 'typing-failed', error: error.message, notice, sessionCounted })
+			);
 			return true;
 		}
 		if (message.type !== 'SPEAKLEAF_CONTEXT_ACTION' || !['spell-check', 'translate', 'listen', 'translated-listen', 'stop-listening'].includes(message.action)) return false;

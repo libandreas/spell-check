@@ -1024,7 +1024,9 @@ function acceptPhone(connection, outgoing = false) {
 			(packet.action === 'update' && typeof packet.sessionId === 'string' && packet.sessionId && typeof packet.text === 'string') ||
 			(packet.action === 'append' && typeof packet.sessionId === 'string' && packet.sessionId && typeof packet.text === 'string' && packet.text.trim()) ||
 			(packet.action === undefined && typeof packet.text === 'string' && packet.text.trim()))) {
-			receiveDictation(connection, packet.id, packet.text, packet.confirmDelivery === true, packet.action === 'enter', ['update', 'append'].includes(packet.action) ? packet.sessionId : null, packet.action === 'append');
+			const pressEnter = packet.action === 'enter';
+			const sessionId = !pressEnter && typeof packet.sessionId === 'string' ? packet.sessionId : null;
+			receiveDictation(connection, packet.id, packet.text, packet.confirmDelivery === true, pressEnter, sessionId, packet.action !== 'update');
 		}
 	});
 }
@@ -1086,7 +1088,7 @@ async function connectComputer(id, automatic, incoming = null) {
 						return;
 					}
 					if (packet.result === 'received') delivery?.resolve(true);
-					else if (packet.result === 'trial') delivery?.resolve(false);
+					else if (packet.result === 'usage-blocked') delivery?.resolve(false);
 					else delivery?.reject(new Error('Delivery not confirmed.'));
 					return;
 				}
@@ -1100,12 +1102,16 @@ async function connectComputer(id, automatic, incoming = null) {
 					endIncomingShare();
 					return;
 				}
-				if (packet?.type === 'trial-ending' && Number.isSafeInteger(packet.days) && packet.days > 0) {
-					const time = packet.days === 1 ? '1 day' : `${packet.days} days`;
-					trigger_warning(`The computer’s free trial ends in ${time}. <a href="https://andreaspa.gumroad.com/l/spell-check" target="_blank" rel="noopener noreferrer">Purchase License</a>. Enter a license key on the computer to keep dictating after the trial.`);
-				} else if (packet?.type === 'trial-expired') {
-					const appName = 'Speak Leaf';
-					trigger_warning(`The free trial period has ended. <a href="https://andreaspa.gumroad.com/l/spell-check" target="_blank" rel="noopener noreferrer">Purchase License</a> or enter your license key to continue using ${appName}.`);
+				if (packet?.type === 'usage-notice' && packet.notice) {
+					const { regularRemaining: remaining, resetTimestamp, allowed } = packet.notice;
+					if (!Number.isSafeInteger(remaining) || !Number.isSafeInteger(resetTimestamp)) return;
+					const reset = new Date(resetTimestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+					if (!allowed) {
+						trigger_error(`Your free uses have run out. Usage resets on ${reset}.`);
+					} else {
+						const message = remaining === 0 ? 'This was your last free use.' : `${remaining} free ${remaining === 1 ? 'use' : 'uses'} left.`;
+						trigger_warning(`${message} Usage resets on ${reset}.`);
+					}
 				}
 				return;
 			}

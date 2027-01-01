@@ -32,7 +32,7 @@ async function handleVirtualSpellCheckAction(link, current, requestId = crypto.r
 		const selectionInfo = { ...current, range: current.range?.cloneRange() };
 		const text = String(selectionInfo.text || '');
 		if (!text.trim()) throw new Error(uiMessage('selectText'));
-		const allowed = await checkUserTrial();
+		const allowed = await checkUserUsage();
 		if (!allowed) return;
 		const plainText = selectionInfo.type === 'input-textarea' || !selectionInfo.html;
 		const markdown = plainText ? null : suryadarsan.htmlToMd(selectionInfo.html);

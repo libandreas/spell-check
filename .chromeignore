@@ -16,7 +16,7 @@ dictionaries/hunspell-el/valid-words-source.json
 !common/errors-handler.css
 !common/errors-handler.js
 !common/message-manager-review.js
-!common/message-manager-trial.js
+!common/message-manager.js
 !common/storage-adapter.js
 !common/lpc-machine.js
 

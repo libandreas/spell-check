@@ -85,6 +85,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 			if (!tab?.id) return { success: false, reason: 'no-editable-field', error: 'No active tab.' };
 			return chrome.tabs.sendMessage(tab.id, {
 				type: 'SPEAKLEAF_PHONE_DICTATION',
+				sessionCounted: message.sessionCounted,
 				text: message.text || '',
 				action: message.action || null
 			}, { frameId: 0 });

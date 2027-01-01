@@ -209,16 +209,19 @@ function ensurePhonePeer() {
 					phoneHost.dictationQueue = phoneHost.dictationQueue.then(async () => {
 						if (connection !== phoneHost.connection || !connection.open) return;
 						try {
+							const sessionId = typeof packet.sessionId === 'string' ? packet.sessionId : null;
 							const response = await chrome.runtime.sendMessage({
 								type: 'insert-phone-dictation',
 								target: 'service-worker',
+								sessionCounted: Boolean(sessionId && sessionId === connection.usageSession),
 								text: packet.text || '',
 								action: packet.action || null
 							});
 							if (connection !== phoneHost.connection || !connection.open) return;
-							if (response?.trialExpired) {
-								connection.send({ type: 'trial-expired' });
-								connection.send({ type: 'dictation-result', id: packet.id, result: 'trial' });
+							if (response?.sessionCounted) connection.usageSession = sessionId;
+							if (response?.notice) connection.send({ type: 'usage-notice', notice: response.notice });
+							if (response?.usageBlocked) {
+								connection.send({ type: 'dictation-result', id: packet.id, result: 'usage-blocked' });
 							} else if (response?.success) {
 								connection.send({ type: 'dictation-result', id: packet.id, result: 'received' });
 							} else {

@@ -31,7 +31,7 @@
 				"www/html-to-md-7.browser.umd.js",
 				"common/errors-handler.js",
 				"common/storage-adapter.js",
-				"common/message-manager-trial.js",
+				"common/message-manager.js",
 				"common/message-manager-review.js",
 				"www/selection-shared-7.js",
 				"common/lpc-machine.js",
