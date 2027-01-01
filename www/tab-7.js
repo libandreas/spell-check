@@ -1713,7 +1713,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 					const nextLocale = CAPTIONS_SPEECH_LOCALE_MAP[detectedPrimary];
 					if (nextLocale && nextLocale !== captionsLastSourceLang) {
 						captionsLastAutoLangSwitchAt = Date.now();
-						console.log(`[Captions] auto-switch-recognition-lang | from=${captionsLastSourceLang} | to=${nextLocale} | sample="${rawText.slice(0, 40)}"`);
+						// console.log(`[Captions] auto-switch-recognition-lang | from=${captionsLastSourceLang} | to=${nextLocale} | sample="${rawText.slice(0, 40)}"`);
 						captionsLastSourceLang = nextLocale;
 						chrome.runtime.sendMessage({ type: 'set-captions-source-language', language: nextLocale }).catch(() => {});
 					}
@@ -1825,7 +1825,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 		try {
 			const status = await chrome.runtime.sendMessage({ type: 'captions-status', pageReload: true });
 			if (status?.active) {
-				console.log(`[Captions] restored-on-load | state=${status.state} | lang=${status.language || ''}`);
+				// console.log(`[Captions] restored-on-load | state=${status.state} | lang=${status.language || ''}`);
 				updateCaptionsBar(status.state || 'loading', status.text || uiMessage('captionsLoading'), status.isFinal, status.language);
 			}
 		} catch (_) {}
@@ -1844,7 +1844,7 @@ if (isExtensionContext && location.protocol !== 'chrome-extension:') {
 			if (window !== window.top) return false;
 			if (message.level === 'error') console.error(message.text);
 			else if (message.level === 'warn') console.warn(message.text);
-			else console.log(message.text);
+			// else console.log(message.text);
 			return false;
 		}
 		if (message.type === 'SPEAKLEAF_CAPTIONS_DUB_STATE') {
