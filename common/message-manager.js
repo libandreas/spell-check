@@ -104,7 +104,7 @@ function setLicenseStatus(statusText, errorMessage) {
 			displayText = 'Έγκυρη άδεια' + normalizedStatusText.slice(status.gumroadValid.length);
 		}
 	}
-	statusElement.textContent = errorMessage || displayText || (greek ? 'Έλεγχος άδειας χρήσης…' : 'Loading usage...');
+	statusElement.textContent = errorMessage || displayText || (greek ? 'Φόρτωση χρήσεων…' : 'Loading usage...');
 	statusElement.classList.toggle('success', normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.valid) || normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.gumroadValid));
 	statusElement.classList.toggle('invalid', normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.invalid || normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.connectionError);
 
@@ -428,20 +428,20 @@ async function saveLicenseKeyFromInput() {
 	}
 }
 
-async function refreshActiveLicenseIfNeeded() {
+async function refreshActiveLicenseIfNeeded(cachedOnly = false) {
 	const now = Date.now();
 	const licenseRefreshIntervalMs = 24 * 60 * 60 * 1000;
 
 	try {
-		const lastCheckValue = await getStorageData('.skia/license-check.txt');
+		const lastCheckValue = cachedOnly ? null : await getStorageData('.skia/license-check.txt');
 		const lastCheckTimestamp = parseInt(String(lastCheckValue || '').trim(), 10);
-		if (Number.isFinite(lastCheckTimestamp) && lastCheckTimestamp > 0 && (now - lastCheckTimestamp) < licenseRefreshIntervalMs) {
+		if (cachedOnly || (Number.isFinite(lastCheckTimestamp) && lastCheckTimestamp > 0 && (now - lastCheckTimestamp) < licenseRefreshIntervalMs)) {
 			const [storedKey, active] = await Promise.all([
 				getStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY),
 				getStorageData('.skia/active.txt')
 			]);
 			const key = normalizeLicenseKeyValue(storedKey);
-			if (key.startsWith(MSG_MANAGER_LICENSE_PREFIX) && key.includes('.')) {
+			if (!cachedOnly && key.startsWith(MSG_MANAGER_LICENSE_PREFIX) && key.includes('.')) {
 				await refreshStoredLicenseStatus();
 				return;
 			}
@@ -515,10 +515,13 @@ function setupLicenseKeyPersistence() {
 }
 
 
+let firstUsageLicenseCheck;
 async function checkUserUsage() {
 	try {
 		if (typeof APP_FREE_MODE !== 'undefined' && APP_FREE_MODE) return true;
 		await msgManagerLicenseReady;
+		firstUsageLicenseCheck ??= refreshActiveLicenseIfNeeded();
+		await firstUsageLicenseCheck;
 		const state = await requestAppUsage(true);
 		if (state.licensed) return true;
 		if (!state.allowed) {
@@ -549,7 +552,7 @@ async function checkUserUsage() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-	msgManagerLicenseReady = refreshActiveLicenseIfNeeded().catch((error) => {
+	msgManagerLicenseReady = refreshActiveLicenseIfNeeded(true).catch((error) => {
 		console.warn(`[License] Refresh handler failed: ${error?.stack || error?.message || String(error)}`);
 	});
 	loadLicenseKeyIntoInput().catch((error) => {
@@ -561,9 +564,10 @@ document.addEventListener('DOMContentLoaded', () => {
 let openUsageLimitScreen;
 if (document.currentScript) document.addEventListener('DOMContentLoaded', () => {
 	const screen = document.getElementById('usage-limit-screen');
-	if (!screen) return;
+	const licenseStatus = document.getElementById('license-key-status');
+	if (!screen && !licenseStatus) return;
 	if (typeof window.acquireVsCodeApi === 'function' || window.vscode) return;
-	const resetTimes = screen.querySelectorAll('[data-usage-reset-time]');
+	const resetTimes = screen?.querySelectorAll('[data-usage-reset-time]') ?? [];
 	const closeButton = document.getElementById('close-usage-limit-screen');
 	let refreshSequence = 0;
 
@@ -576,14 +580,13 @@ if (document.currentScript) document.addEventListener('DOMContentLoaded', () => 
 			const state = await requestAppUsage();
 			if (sequence !== refreshSequence) return;
 			clearTimeout(resetTimer);
-			if (state.licensed || state.regularRemaining > 0) screen.hidden = true;
+			if (screen && (state.licensed || state.regularRemaining > 0)) screen.hidden = true;
 			if (!state.licensed && state.regularRemaining < MSG_MANAGER_USAGE_LIMIT) {
 				resetTimer = setTimeout(refreshUsageScreen, Math.max(0, state.resetTimestamp - Date.now()));
 			}
 			for (const resetTime of resetTimes) {
 				resetTime.textContent = formatMsgManagerUsageResetTime(state.resetTimestamp);
 			}
-			const licenseStatus = document.getElementById('license-key-status');
 			if (!licenseStatus) return;
 			const reset = formatMsgManagerUsageResetTime(state.resetTimestamp);
 			licenseStatus.dataset.usageText = typeof formatAppUsage === 'function'
@@ -600,10 +603,11 @@ if (document.currentScript) document.addEventListener('DOMContentLoaded', () => 
 		}
 	}
 
-	window.addEventListener('load', refreshUsageScreen, { once: true });
+	void refreshUsageScreen();
 	document.addEventListener('settings-opened', refreshUsageScreen);
 	document.addEventListener('usage-state-changed', refreshUsageScreen);
 	document.addEventListener('license-status-changed', refreshUsageScreen);
+	if (!screen) return;
 	openUsageLimitScreen = state => {
 		++refreshSequence;
 		clearTimeout(resetTimer);
