@@ -1,8 +1,7 @@
-# Proprietary engines and license validation
+# Proprietary engines
 generic-paste.js
 leipzig-machine.js
 lpc-machine.js
-/common/message-manager.js
 
 # Local dictionaries and OCR language data
 dictionaries/
