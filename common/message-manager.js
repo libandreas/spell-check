@@ -486,7 +486,7 @@ function setupLicenseKeyPersistence() {
 				const section = activate.closest('details');
 				if (section) section.open = false;
 				else if (typeof closeSettingsPanelUI === 'function') closeSettingsPanelUI();
-				else document.getElementById('close-settings')?.click();
+				else document.getElementById('close-settings').click();
 			} finally {
 				licenseInput.readOnly = activate.disabled = false;
 			}
@@ -515,7 +515,7 @@ function setupLicenseKeyPersistence() {
 }
 
 
-async function checkUserUsage(onUsageNotice) {
+async function checkUserUsage() {
 	try {
 		if (typeof APP_FREE_MODE !== 'undefined' && APP_FREE_MODE) return true;
 		await msgManagerLicenseReady;
@@ -523,18 +523,8 @@ async function checkUserUsage(onUsageNotice) {
 		if (state.licensed) return true;
 		if (!state.allowed) {
 			const resetTime = formatMsgManagerUsageResetTime(state.resetTimestamp);
-			const screen = document.getElementById('usage-limit-screen');
-			if (screen) {
-				for (const time of screen.querySelectorAll('[data-usage-reset-time]')) time.textContent = resetTime;
-				screen.hidden = false;
-				screen.querySelector('#close-usage-limit-screen')?.focus();
-				document.dispatchEvent(new CustomEvent('usage-state-changed', { detail: state }));
-			} else {
-				trigger_error(getMessageManagerLanguage() === 'el'
-					? `Εξαντλήθηκαν οι δωρεάν χρήσεις σου. Ανανέωση στις ${resetTime}. Αγόρασε άδεια απεριόριστης χρήσης για να μη χρειάζεται να περιμένεις.`
-					: `Your free uses have run out. Usage resets on ${resetTime}. Purchase an unlimited license to skip this.`);
-				onUsageNotice?.(state);
-			}
+			if (openUsageLimitScreen) await openUsageLimitScreen(state);
+			else trigger_error(`Your free uses have run out. Usage resets on ${resetTime}. Purchase an unlimited license to skip this.`);
 			return false;
 		}
 		document.dispatchEvent(new CustomEvent('usage-state-changed', { detail: state }));
@@ -549,7 +539,6 @@ async function checkUserUsage(onUsageNotice) {
 			} else {
 				trigger_warning(`${message} Usage resets on ${resetTime}. Purchase an unlimited license to skip this.`);
 			}
-			onUsageNotice?.(state);
 		}
 		return true;
 	} catch (error) {
@@ -569,29 +558,32 @@ document.addEventListener('DOMContentLoaded', () => {
 	setupLicenseKeyPersistence();
 }, { once: true });
 
+let openUsageLimitScreen;
 if (document.currentScript) document.addEventListener('DOMContentLoaded', () => {
 	const screen = document.getElementById('usage-limit-screen');
-	const licenseStatus = document.getElementById('license-key-status');
-	if (!screen && !licenseStatus) return;
-	const resetTimes = screen?.querySelectorAll('[data-usage-reset-time]') ?? [];
+	if (!screen) return;
+	if (typeof window.acquireVsCodeApi === 'function' || window.vscode) return;
+	const resetTimes = screen.querySelectorAll('[data-usage-reset-time]');
+	const closeButton = document.getElementById('close-usage-limit-screen');
 	let refreshSequence = 0;
 
 	let resetTimer;
 
-	async function refreshUsageScreen(event) {
+	async function refreshUsageScreen() {
 		const sequence = ++refreshSequence;
 		try {
 			await msgManagerLicenseReady;
-			const state = event?.type === 'usage-state-changed' ? event.detail : await requestAppUsage();
+			const state = await requestAppUsage();
 			if (sequence !== refreshSequence) return;
 			clearTimeout(resetTimer);
-			if (screen && (state.licensed || state.regularRemaining > 0)) screen.hidden = true;
+			if (state.licensed || state.regularRemaining > 0) screen.hidden = true;
 			if (!state.licensed && state.regularRemaining < MSG_MANAGER_USAGE_LIMIT) {
 				resetTimer = setTimeout(refreshUsageScreen, Math.max(0, state.resetTimestamp - Date.now()));
 			}
 			for (const resetTime of resetTimes) {
 				resetTime.textContent = formatMsgManagerUsageResetTime(state.resetTimestamp);
 			}
+			const licenseStatus = document.getElementById('license-key-status');
 			if (!licenseStatus) return;
 			const reset = formatMsgManagerUsageResetTime(state.resetTimestamp);
 			licenseStatus.dataset.usageText = typeof formatAppUsage === 'function'
@@ -612,4 +604,12 @@ if (document.currentScript) document.addEventListener('DOMContentLoaded', () => 
 	document.addEventListener('settings-opened', refreshUsageScreen);
 	document.addEventListener('usage-state-changed', refreshUsageScreen);
 	document.addEventListener('license-status-changed', refreshUsageScreen);
+	openUsageLimitScreen = state => {
+		++refreshSequence;
+		clearTimeout(resetTimer);
+		resetTimer = setTimeout(refreshUsageScreen, Math.max(0, state.resetTimestamp - Date.now()));
+		screen.querySelector('[data-usage-reset-time]').textContent = formatMsgManagerUsageResetTime(state.resetTimestamp);
+		screen.hidden = false;
+		closeButton.focus();
+	};
 }, { once: true });

@@ -48,7 +48,7 @@
 	"speechSynthesisUnavailable": {"message":"Speech synthesis is unavailable in this browser."},
 	"formatChanged": {"message":"Formatting changed the corrected text. No replacement was made."},
 	"extensionName": {
-		"message": "Spell Check, Read Aloud, Dictate / Speak Leaf"
+		"message": "Spell Check, Read Aloud, Dictate, Live Dubbing / Speak Leaf"
 	},
 	"extensionDescription": {
 		"message": "Read and write more easily with text-to-speech and spell check. Follow videos in your language with live captions or dubbing."
