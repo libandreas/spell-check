@@ -532,7 +532,7 @@ async function checkUserUsage() {
 		}
 		document.dispatchEvent(new CustomEvent('usage-state-changed', { detail: state }));
 		const remaining = state.regularRemaining;
-		if (remaining <= 3) {
+		if (remaining <= 3 && !openUsageLimitScreen) {
 			const resetTime = formatMsgManagerUsageResetTime(state.resetTimestamp);
 			const message = remaining === 0 ? 'This was your last free use.' : `${remaining} free ${remaining === 1 ? 'use' : 'uses'} left.`;
 			if (getMessageManagerLanguage() === 'el') {
