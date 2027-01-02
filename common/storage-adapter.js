@@ -1,5 +1,11 @@
 const MSG_MANAGER_USAGE_STORAGE_KEY = '.skia/check-usage.txt';
 
+async function requestOffscreenStorage(operation, area, key, value) {
+	const response = await chrome.runtime.sendMessage({ type: 'OFFSCREEN_STORAGE', operation, area, key, value });
+	if (!response?.success) throw new Error(response?.error || 'Offscreen storage request failed.');
+	return response.value;
+}
+
 function parseMsgManagerTextRecord(rawValue) {
 	const record = {};
 	for (const line of String(rawValue ?? '').split(/\r?\n/)) {
@@ -143,7 +149,7 @@ async function listStorageEntries(directoryPath = '.', { recursive = false, excl
 		let keys;
 		if (isChromeExtension()) {
 			if (!isExtensionContextValid()) throw new Error('Chrome storage is unavailable.');
-			keys = await chrome.storage.local.getKeys();
+			keys = globalThis.isOffscreenDocument ? await requestOffscreenStorage('keys', 'local') : await chrome.storage.local.getKeys();
 		} else {
 			const storage = getSafeLocalStorage();
 			if (!storage) throw new Error('Local storage is unavailable.');
@@ -249,7 +255,7 @@ function canUseLocalStorage() {
 function isChromeExtension() {
 	return typeof globalThis.acquireVsCodeApi !== 'function'
 		&& !globalThis.isJetBrainsWebview
-		&& !!(globalThis.chrome?.runtime?.id && globalThis.chrome?.storage?.local);
+		&& !!(globalThis.chrome?.runtime?.id && (globalThis.chrome?.storage?.local || globalThis.isOffscreenDocument));
 }
 
 /**
@@ -293,6 +299,12 @@ async function initializeStorage() {
 	};
 	await globalThis.applicationSettingsReady;
 	mark('settings ready');
+	if (globalThis.isOffscreenDocument) {
+		await requestOffscreenStorage('initialize');
+		chromeStorageAvailable = true;
+		chromeStorageSyncAvailable = true;
+		return;
+	}
 
 	// 1. Check Chrome Storage (priority for extension environment)
 	if (isChromeExtension()) {
@@ -830,7 +842,9 @@ async function listInternalStorageKeys() {
 	let keys;
 	if (isChromeExtension()) {
 		if (!isExtensionContextValid()) throw new Error('Chrome storage is unavailable.');
-		const [localKeys, syncKeys] = await Promise.all([chrome.storage.local.getKeys(), chrome.storage.sync.getKeys()]);
+		const [localKeys, syncKeys] = await Promise.all(globalThis.isOffscreenDocument
+			? [requestOffscreenStorage('keys', 'local'), requestOffscreenStorage('keys', 'sync')]
+			: [chrome.storage.local.getKeys(), chrome.storage.sync.getKeys()]);
 		keys = [...new Set([...localKeys, ...syncKeys])];
 	} else {
 		const storage = getSafeLocalStorage();
@@ -855,6 +869,7 @@ function getChromeStorageArea(areaName) {
 }
 
 function getFromChromeStorageArea(areaName, key) {
+	if (globalThis.isOffscreenDocument) return requestOffscreenStorage('get', areaName, key);
 	return new Promise((resolve, reject) => {
 		const storageArea = getChromeStorageArea(areaName);
 		if (!storageArea) {
@@ -873,6 +888,7 @@ function getFromChromeStorageArea(areaName, key) {
 }
 
 function setToChromeStorageArea(areaName, key, value) {
+	if (globalThis.isOffscreenDocument) return requestOffscreenStorage('set', areaName, key, value);
 	return new Promise((resolve, reject) => {
 		const storageArea = getChromeStorageArea(areaName);
 		if (!storageArea) {
@@ -891,6 +907,7 @@ function setToChromeStorageArea(areaName, key, value) {
 }
 
 function removeFromChromeStorageArea(areaName, key) {
+	if (globalThis.isOffscreenDocument) return requestOffscreenStorage('remove', areaName, key);
 	return new Promise((resolve, reject) => {
 		const storageArea = getChromeStorageArea(areaName);
 		if (!storageArea) {

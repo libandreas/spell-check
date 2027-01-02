@@ -755,7 +755,8 @@ func buildSnap(work, version string) error {
 		return err
 	}
 	defer out.Close()
-	pkgName := strings.ToLower(strings.Join(strings.Fields(source.Title), "-"))
+	pkgName := regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(source.Title), "-")
+	pkgName = strings.Trim(pkgName, "-")
 	if pkgName == "" {
 		pkgName = name
 	}

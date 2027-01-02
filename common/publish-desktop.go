@@ -171,7 +171,8 @@ func publishSnap(login, check bool) error {
 	if err != nil {
 		return err
 	}
-	pkgName := strings.ToLower(strings.Join(strings.Fields(config.Title), "-"))
+	pkgName := regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(config.Title), "-")
+	pkgName = strings.Trim(pkgName, "-")
 	if pkgName == "" {
 		pkgName = name
 	}
