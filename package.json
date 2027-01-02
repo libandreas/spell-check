@@ -36,6 +36,10 @@
 	"publisher": "pa-andreas",
 	"author": "Andreas Express",
 	"homepage": "https://ceres-assistant.com",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/libandreas/spell-check.git"
+	},
 	"icon": "favicon-chrome-7.png",
 	"main": "extension.js",
 	"engines": {
